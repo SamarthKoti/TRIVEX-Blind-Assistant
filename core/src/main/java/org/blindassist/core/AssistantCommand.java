@@ -1,0 +1,61 @@
+package org.blindassist.core;
+import java.util.*;
+
+/** Exact grammar; English control phrases are independent of spoken output language. */
+public final class AssistantCommand {
+    public enum Kind { NONE, CAMERA, PAUSE, READING, SETTINGS, SOS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
+    public final Kind kind;
+    public final String value;
+    private AssistantCommand(Kind kind,String value) { this.kind=kind; this.value=value; }
+    private static AssistantCommand of(Kind kind) { return new AssistantCommand(kind,""); }
+    public static AssistantCommand parse(String raw) {
+        if(raw==null) return of(Kind.NONE);
+        String s=raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
+        switch(s) {
+            case "open camera": case "start camera": return of(Kind.CAMERA);
+            case "pause camera": case "close camera": case "stop detection": return of(Kind.PAUSE);
+            case "reading mode": case "start reading mode": case "open reading mode": return of(Kind.READING);
+            case "open settings": return of(Kind.SETTINGS);
+            case "open sos": case "open s o s": return of(Kind.SOS);
+            case "emergency": return of(Kind.EMERGENCY);
+            case "emergency call": case "ess oh ess call": case "sos call": case "s o s call": return of(Kind.CALL);
+            case "emergency location": case "ess oh ess location": case "sos location": case "s o s location": return of(Kind.LOCATION);
+            case "cancel": case "cancel sos": case "cancel s o s": case "stop speaking": return of(Kind.CANCEL);
+            case "auto off": case "mute automatic alerts": case "mute alerts": return of(Kind.MUTE);
+            case "auto on": case "enable automatic alerts": case "unmute alerts": return of(Kind.UNMUTE);
+            case "show performance details": return of(Kind.DETAILS);
+            case "hide performance details": return of(Kind.HIDE_DETAILS);
+            case "describe surroundings": return of(Kind.DESCRIBE);
+            case "disable voice activation": return of(Kind.VOICE_OFF);
+        }
+        if(s.startsWith("change the language to ") || s.startsWith("change language to ")) {
+            String name=s.substring(s.indexOf(" to ")+4);
+            String[] names={"english","hindi","kannada","marathi","telugu","telgu","canada","three"};
+            String[] codes={"en","hi","kn","mr","te","te","kn","kn"};
+            for(int i=0;i<names.length;i++) if(name.equals(names[i])) return new AssistantCommand(Kind.LANGUAGE,codes[i]);
+        }
+        if(s.startsWith("fix to")) {
+            String speed=s.substring(6).trim().replace("times","").replace("x","").trim();
+            Map<String,String> words=new HashMap<>();
+            words.put("one","1.0"); words.put("one point five","1.5"); words.put("two","2.0"); words.put("zero point seven five","0.75"); words.put("one point two five","1.25");
+            speed=words.getOrDefault(speed,speed);
+            try { float rate=Float.parseFloat(speed); if(isRate(rate)) return new AssistantCommand(Kind.SPEED,Float.toString(rate)); }
+            catch(NumberFormatException ignored) { }
+        }
+        if(s.startsWith("set emergency number ")) {
+            String number=s.substring(21);
+            String[] names={"zero","one","two","three","four","five","six","seven","eight","nine"};
+            for(int i=0;i<names.length;i++) number=number.replaceAll("\\b"+names[i]+"\\b",Integer.toString(i));
+            number=number.replace("plus","+");
+            number=normalizePhone(number);
+            if(!number.isEmpty()) return new AssistantCommand(Kind.CONTACT,number);
+        }
+        return of(Kind.NONE);
+    }
+    public static boolean isRate(float value) { return value==.75f || value==1f || value==1.25f || value==1.5f || value==2f; }
+    public static String normalizePhone(String raw) {
+        if(raw==null) return "";
+        String result=raw.replaceAll("[ ()-]","");
+        return result.matches("\\+?[0-9]{8,15}") ? result : "";
+    }
+}

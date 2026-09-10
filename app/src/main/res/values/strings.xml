@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TRIVEX</string>
+    <string name="activation_hint">Double tap the camera section to open the camera, or enable voice activation and say “open camera”.</string>
+    <string name="talkback_hint">Focus Open camera, then double tap to activate. Voice activation also works while this screen is open.</string>
+    <string name="voice_enable">Enable voice activation</string>
+    <string name="voice_disable">Disable voice activation</string>
+    <string name="voice_off">Voice activation off · tap to enable</string>
+    <string name="voice_help">Say “open camera”, “open reading mode”, “open settings”, “mute alerts” or “sos call”. English commands work while this app is visible. Listening pauses during assistant speech.</string>
+    <string name="read_text">Read text offline</string>
+    <string name="reader_title">Read text</string>
+    <string name="reader_help">Point the camera at clear, well-lit text. Reading starts automatically.</string>
+    <string name="capture_read">Capture and read</string>
+    <string name="stop_reading">Stop speaking</string>
+    <string name="back_to_objects">Back to object detection</string>
+    <string name="reader_empty">No text captured yet</string>
+    <string name="reader_note">Reads English, Hindi, Kannada, Marathi and Telugu using your selected language. OCR may miss or misread text.</string>
+    <string name="tagline">A little clarity. Every day.</string>
+    <string name="offline">ON-DEVICE · OFFLINE DETECTION</string>
+    <string name="camera_paused">Camera is paused.\nStart when you are ready.</string>
+    <string name="loading_model">Loading offline detector</string>
+    <string name="allow_camera">Allow camera access</string>
+    <string name="open_settings">Open app settings</string>
+    <string name="speech_settings">Open speech settings</string>
+    <string name="retry_model">Retry loading detector</string>
+    <string name="start">Open camera</string>
+    <string name="pause">Pause detection</string>
+    <string name="mute">Mute automatic alerts</string>
+    <string name="unmute">Enable automatic alerts</string>
+    <string name="describe">Describe surroundings</string>
+    <string name="repeat">Repeat current surroundings</string>
+    <string name="latest_observation">Last spoken observation</string>
+    <string name="no_announcement">No announcements yet</string>
+    <string name="observations">Current observations</string>
+    <string name="no_objects">No current observations</string>
+    <string name="details">Show performance details</string>
+    <string name="hide_details">Hide performance details</string>
+    <string name="awareness_note">Additional environmental awareness. Walking routes and distances are not assessed.</string>
+    <string name="camera_activation_lines">Double tap\nor say\n“open camera”</string>
+</resources>

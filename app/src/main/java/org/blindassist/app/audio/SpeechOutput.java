@@ -1,0 +1,115 @@
+package org.blindassist.app.audio;
+
+import android.content.Context;
+import android.media.AudioAttributes;
+import android.os.*;
+import android.speech.tts.*;
+import org.blindassist.core.AlertPriority;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import org.blindassist.app.AppPreferences;
+
+/** Uses an installed offline English voice. Never falls back silently to a network voice. */
+public final class SpeechOutput implements AutoCloseable {
+    public interface Listener { void onProblem(String message); void onSpoken(String text); default void onActivity(boolean speaking) {} }
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Listener listener;
+    private final Map<String,String> pending = new ConcurrentHashMap<>();
+    private TextToSpeech engine;
+    private boolean ready, closed, initialized;
+    private long sequence;
+    private final ArrayDeque<String> readingParts=new ArrayDeque<>();
+    private boolean reading;
+    private final Runnable nextReading=() -> playReadingPart();
+    private final AppPreferences preferences;
+    public SpeechOutput(Context context, Listener listener) {
+        this.listener = listener;
+        preferences = new AppPreferences(context);
+        engine = new TextToSpeech(context.getApplicationContext(), status -> main.post(() -> initialize(status)));
+    }
+    private void initialize(int status) {
+        if (closed) return;
+        if (status != TextToSpeech.SUCCESS) { listener.onProblem("Speech is unavailable. Open speech settings."); return; }
+        initialized=true;
+        List<Voice> voices = new ArrayList<>();
+        if (engine.getVoices() != null) for (Voice voice : engine.getVoices())
+            if (!voice.isNetworkConnectionRequired() && preferences.language().equals(voice.getLocale().getLanguage())
+                && (voice.getFeatures() == null || !voice.getFeatures().contains("notInstalled"))) voices.add(voice);
+        voices.sort(Comparator.comparingInt(Voice::getQuality).reversed().thenComparing(Voice::getName));
+        if (voices.isEmpty() || engine.setVoice(voices.get(0)) == TextToSpeech.ERROR) {
+            listener.onProblem("Install an offline voice for " + preferences.language() + " in Android speech settings, or choose another language."); return;
+        }
+        engine.setSpeechRate(preferences.speed());
+        engine.setAudioAttributes(new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+        engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String id) {
+                if (id == null) return;
+                main.post(() -> {
+                    String text = pending.get(id);
+                    if (!closed && text != null) listener.onSpoken(text);
+                });
+            }
+            @Override public void onDone(String id) { if (id != null) pending.remove(id); notifyIdle(); }
+            @Override public void onStop(String id, boolean interrupted) { if (id != null) pending.remove(id); notifyIdle(); }
+            @Override @Deprecated public void onError(String id) {
+                if (id != null) pending.remove(id); notifyIdle();
+                main.post(() -> { if (!closed) listener.onProblem("Speech stopped unexpectedly. Open speech settings."); });
+            }
+        });
+        ready = true;
+        listener.onProblem(null);
+    }
+    public boolean speak(String text, AlertPriority priority, boolean requested) {
+        if (closed || !ready || text == null || text.isEmpty()) return false;
+        if (!requested && priority == AlertPriority.INFO && isSpeaking()) return false;
+        String id = "observation-" + ++sequence;
+        pending.clear(); pending.put(id,text);
+        listener.onActivity(true);
+        if (engine.speak(text,TextToSpeech.QUEUE_FLUSH,null,id) == TextToSpeech.ERROR) {
+            pending.remove(id); notifyIdle(); listener.onProblem("Speech could not start. Open speech settings."); return false;
+        }
+        return true;
+    }
+    public boolean isSpeaking() { return !pending.isEmpty() || (engine != null && engine.isSpeaking()); }
+    public void applyPreferences() { if (!closed && initialized) { stop(); ready=false; initialize(TextToSpeech.SUCCESS); } }
+    public boolean isReading() { return reading; }
+    public boolean readDocument(String text) {
+        if(closed || !ready || text==null || text.trim().isEmpty())return false;
+        stop();int maximum=Math.min(text.length(),12000);
+        for(int start=0;start<maximum;) {
+            int end=Math.min(start+280,maximum);
+            if(end<maximum) {
+                int space=text.lastIndexOf(' ',end);
+                if(space>start+100)end=space;
+                if(Character.isHighSurrogate(text.charAt(end-1)))end--;
+            }
+            readingParts.add(text.substring(start,end));start=end;
+        }
+        reading=true;playReadingPart();return reading || !pending.isEmpty();
+    }
+    private void playReadingPart() {
+        if(closed || !reading)return;
+        if(readingParts.isEmpty()) { reading=false;return; }
+        if(isSpeaking()) { main.postDelayed(nextReading,500);return; }
+        String part=readingParts.removeFirst();
+        if(!speak(part,AlertPriority.INFO,true)) { reading=false;readingParts.clear(); }
+    }
+    public void queueStatus(String text) {
+        if(closed || !ready || text==null || text.isEmpty())return;
+        String id="status-"+(++sequence);pending.put(id,text);listener.onActivity(true);
+        if(engine.speak(text,TextToSpeech.QUEUE_ADD,null,id)==TextToSpeech.ERROR) { pending.remove(id);notifyIdle();listener.onProblem("Speech could not start."); }
+    }
+    private void notifyIdle() { main.post(() -> {
+        if(!closed && pending.isEmpty()) {
+            listener.onActivity(false);
+            if(reading) { main.removeCallbacks(nextReading);if(readingParts.isEmpty())reading=false;else main.postDelayed(nextReading,2500); }
+        }
+    }); }
+    public void stop() { reading=false;readingParts.clear();main.removeCallbacks(nextReading);pending.clear(); if (engine != null) engine.stop(); listener.onActivity(false); }
+    @Override public void close() {
+        closed = true; ready = false; stop();
+        if (engine != null) { engine.shutdown(); engine = null; }
+    }
+}

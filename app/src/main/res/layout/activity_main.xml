@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/trivex_background">
+<ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingTop="22dp" android:paddingBottom="12dp">
+<TextView android:id="@+id/brandHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="TRIVEX" android:textSize="28sp" android:letterSpacing="0.14" android:fontFamily="sans-serif-medium" android:paddingBottom="20dp" />
+<FrameLayout android:id="@+id/cameraActivationArea" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="330dp" android:background="@drawable/camera_glass" android:clipToOutline="true">
+<androidx.camera.view.PreviewView android:id="@+id/cameraPreview" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="invisible" android:importantForAccessibility="no" />
+<TextView android:id="@+id/cameraPlaceholder" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="@string/camera_activation_lines" android:textSize="22sp" android:lineSpacingExtra="8dp" android:fontFamily="sans-serif-light" android:importantForAccessibility="no" />
+<com.google.android.material.button.MaterialButton android:id="@+id/startButton" android:layout_width="match_parent" android:layout_height="match_parent" android:text="" android:contentDescription="Open camera" android:background="@android:color/transparent" app:backgroundTint="@android:color/transparent" android:insetTop="0dp" android:insetBottom="0dp" app:cornerRadius="28dp" app:rippleColor="#33FFFFFF" />
+<TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:gravity="center" android:padding="15dp" android:textSize="12sp" android:textColor="#E4EDFF" android:importantForAccessibility="no" />
+</FrameLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView android:id="@+id/problem" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#FFF0C6" android:padding="8dp" android:visibility="gone" android:accessibilityLiveRegion="polite" />
+<org.blindassist.app.ui.GlassButton android:id="@+id/permissionButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:text="Allow camera" />
+<org.blindassist.app.ui.GlassButton android:id="@+id/retryButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:text="Try again" />
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="18dp">
+<org.blindassist.app.ui.GlassButton android:id="@+id/settingsButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="64dp" android:layout_marginEnd="8dp" android:text="Settings" app:icon="@drawable/ic_settings" app:iconGravity="textStart" />
+<org.blindassist.app.ui.GlassButton android:id="@+id/sosButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="64dp" android:layout_marginStart="8dp" android:text="SOS" app:icon="@drawable/ic_sos" app:iconGravity="textStart" />
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
+<Space android:layout_width="0dp" android:layout_weight="1" android:layout_height="58dp" android:layout_marginEnd="8dp" />
+<org.blindassist.app.ui.GlassButton android:id="@+id/muteButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="58dp" android:layout_marginStart="8dp" android:text="Auto on" app:icon="@drawable/ic_alerts" app:iconGravity="textStart" />
+</LinearLayout>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingTop="20dp" android:paddingBottom="8dp" android:text="See beyond sight." android:textSize="17sp" android:fontFamily="sans-serif-light" android:letterSpacing="0.04" android:textColor="#E3EEFF" />
+</LinearLayout></ScrollView></FrameLayout>

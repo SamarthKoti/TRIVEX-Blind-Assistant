@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BlindAssist" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#09131C</item>
+        <item name="android:textColorPrimary">#F5F7FF</item>
+        <item name="android:textColorSecondary">#D0DBEC</item>
+        <item name="colorPrimary">#C4E6FF</item>
+        <item name="colorOnPrimary">#11346B</item>
+        <item name="colorSurface">#123369</item>
+        <item name="colorOnSurface">#F0F6FA</item>
+        <item name="colorOutline">#7D949F</item>
+    </style>
+    <style name="Widget.Trivex.GlassButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:background">@drawable/glass_button</item>
+        <item name="backgroundTint">@null</item>
+        <item name="android:textColor">#F7FBFF</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:elevation">3dp</item>
+        <item name="iconTint">#F5FAFF</item>
+    </style>
+</resources>

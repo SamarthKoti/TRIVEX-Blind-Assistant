@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content">
+  <LinearLayout android:id="@+id/settingsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/trivex_background" android:visibility="visible" android:padding="24dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Settings" android:textSize="26sp" android:textStyle="bold" android:paddingBottom="18dp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Language for announcements and reading" android:textSize="16sp" android:padding="8dp" />
+    <Spinner android:spinnerMode="dropdown" app:popupTheme="@style/Theme.BlindAssist" android:id="@+id/languagePicker" android:contentDescription="Assistant language" android:layout_width="match_parent" android:layout_height="64dp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Assistant voice speed" android:textSize="16sp" android:padding="8dp" />
+    <Spinner android:spinnerMode="dropdown" app:popupTheme="@style/Theme.BlindAssist" android:id="@+id/speedPicker" android:contentDescription="Voice speed" android:layout_width="match_parent" android:layout_height="64dp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Say: change the language to Hindi · fix to 1.5x. Install the matching offline voice in Android speech settings. Command phrases currently use English. For Kannada you can also say: change the language to three." android:textSize="16sp" android:padding="8dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/glass_panel" android:layout_marginTop="16dp">
+      <TextView android:id="@+id/voiceStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/voice_off" android:textSize="17sp" android:textColor="#BAF3EB" />
+      <org.blindassist.app.ui.GlassButton android:id="@+id/voiceButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/voice_enable" app:icon="@drawable/ic_mic" app:iconGravity="textStart" />
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/voice_help" android:textSize="14sp" android:textColor="#D0DBEC" />
+    </LinearLayout>
+    <org.blindassist.app.ui.GlassButton android:id="@+id/settingsClose" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Done" />
+  </LinearLayout>
+</ScrollView>

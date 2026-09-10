@@ -1,0 +1,15 @@
+.gradle/
+.idea/
+**/build/
+local.properties
+work/
+outputs/
+*.iml
+*.jks
+*.keystore
+*.hprof
+__pycache__/
+app/src/main/assets/models/*.onnx
+app/src/main/assets/models/*.pt
+app/src/main/assets/models/model-manifest.json
+licenses/AGPL-3.0.txt

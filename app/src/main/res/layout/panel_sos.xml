@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ScrollView xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+  <LinearLayout android:id="@+id/sosPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/trivex_background" android:visibility="visible" android:padding="24dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SOS" android:textSize="26sp" android:textStyle="bold" android:paddingBottom="18dp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Your trusted contact" android:textSize="16sp" android:padding="8dp" />
+    <EditText android:id="@+id/contactInput" android:layout_width="match_parent" android:layout_height="64dp" android:inputType="phone" android:hint="Phone number with country code" android:autofillHints="phone" android:maxLength="20" />
+    <org.blindassist.app.ui.GlassButton android:id="@+id/saveContact" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Save contact" />
+    <org.blindassist.app.ui.GlassButton android:id="@+id/sosCall" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SOS Call" app:icon="@drawable/ic_call" app:iconGravity="textEnd" />
+    <org.blindassist.app.ui.GlassButton android:id="@+id/sosLocation" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SOS LOCATION" app:icon="@drawable/ic_location" app:iconGravity="textEnd" />
+    <org.blindassist.app.ui.GlassButton android:id="@+id/sosCancel" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="EMERGENCY" app:icon="@drawable/ic_emergency" app:iconGravity="textEnd" />
+    <TextView android:id="@+id/sosStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Say sos call or sos location. Calls and SMS require a working SIM and may incur carrier charges. Location includes measured accuracy; it is not exact." android:textSize="16sp" />
+    <org.blindassist.app.ui.GlassButton android:id="@+id/sosClose" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Done" />
+  </LinearLayout>
+</ScrollView>

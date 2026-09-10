@@ -1,0 +1,3 @@
+-keep class ai.onnxruntime.** { *; }
+-keep class org.vosk.** { *; }
+-keep class com.sun.jna.** { *; }
