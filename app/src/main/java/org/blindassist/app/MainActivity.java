@@ -39,6 +39,7 @@ public final class MainActivity extends AppCompatActivity {
     private SharedPreferences preferences;
     private AppPreferences options;
     private SosController sos;
+    private LocationPanel locationFeature;
     private View settingsPanel, sosPanel;
     private android.app.Dialog settingsDialog, sosDialog;
     private final SceneNarrator narrator=new SceneNarrator();
@@ -160,6 +161,8 @@ public final class MainActivity extends AppCompatActivity {
         options = new AppPreferences(this);
         createSpeech();
         setupSettings();
+        locationFeature=new LocationPanel(this,options,message -> speech.queueStatus(message));
+        findViewById(R.id.locationButton).setOnClickListener(v -> openLocation(false));
         voice = new OfflineVoiceActivator(this,new OfflineVoiceActivator.Listener() {
             @Override public void onState(String message) { if (!destroyed) voiceStatus.setText(message); }
             @Override public void onCommand(String command) { if (resumed && voiceEnabled) handleCommand(command); }
@@ -260,10 +263,12 @@ public final class MainActivity extends AppCompatActivity {
     }
     private void showPanel(android.app.Dialog dialog) {
         if(dialog!=settingsDialog)settingsDialog.dismiss();if(dialog!=sosDialog)sosDialog.dismiss();
+        if(locationFeature!=null)locationFeature.dismiss();
         dialog.show();
         if(dialog.getWindow()!=null) { dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);dialog.getWindow().setGravity(Gravity.BOTTOM); }
     }
-    private void dismissPanels() { settingsDialog.dismiss();sosDialog.dismiss(); }
+    private void dismissPanels() { settingsDialog.dismiss();sosDialog.dismiss();if(locationFeature!=null)locationFeature.dismiss(); }
+    private void openLocation(boolean saveHome) { if(startupPermissionsInFlight)return;dismissPanels();stopCamera();locationFeature.open(saveHome); }
     private void openReading() {
         dismissPanels(); stopCamera();
         // Release the microphone before another Activity acquires it.
@@ -284,6 +289,8 @@ public final class MainActivity extends AppCompatActivity {
             case READING: openReading();break;
             case SETTINGS: showPanel(settingsDialog);break;
             case SOS: showPanel(sosDialog);break;
+            case SHOW_LOCATION: openLocation(false);break;
+            case SET_HOME_LOCATION: openLocation(true);break;
             case EMERGENCY: showPanel(sosDialog);requestEmergency();break;
             case CALL: showPanel(sosDialog);requestSos(false);break;
             case LOCATION: showPanel(sosDialog);requestSos(true);break;
@@ -545,11 +552,12 @@ public final class MainActivity extends AppCompatActivity {
         super.onPause();
     }
     @Override protected void onStop() {
-        main.removeCallbacks(watchdog); if(sos!=null)sos.cancel();
+        main.removeCallbacks(watchdog); if(sos!=null)sos.cancel();if(locationFeature!=null)locationFeature.cancel();
         boolean awaitingCamera=pendingStart && cameraPermissionInFlight;
         stopCamera();pendingStart=awaitingCamera;super.onStop();
     }
     @Override protected void onDestroy() {
+        if(locationFeature!=null)locationFeature.close();
         destroyed = true; dismissPanels(); if(sos!=null)sos.close(); main.removeCallbacks(watchdog);
         main.removeCallbacks(resumeVoice);
         if (voice != null) voice.close();

@@ -19,7 +19,7 @@
 <org.blindassist.app.ui.GlassButton android:id="@+id/sosButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="64dp" android:layout_marginStart="8dp" android:text="SOS" app:icon="@drawable/ic_sos" app:iconGravity="textStart" />
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
-<Space android:layout_width="0dp" android:layout_weight="1" android:layout_height="58dp" android:layout_marginEnd="8dp" />
+<org.blindassist.app.ui.GlassButton android:id="@+id/locationButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="58dp" android:layout_marginEnd="8dp" android:text="Location" app:icon="@drawable/ic_location" app:iconGravity="textStart" />
 <org.blindassist.app.ui.GlassButton android:id="@+id/muteButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="58dp" android:layout_marginStart="8dp" android:text="Auto on" app:icon="@drawable/ic_alerts" app:iconGravity="textStart" />
 </LinearLayout>
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingTop="20dp" android:paddingBottom="8dp" android:text="See beyond sight." android:textSize="17sp" android:fontFamily="sans-serif-light" android:letterSpacing="0.04" android:textColor="#E3EEFF" />

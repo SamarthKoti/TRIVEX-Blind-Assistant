@@ -13,6 +13,14 @@ public final class AppPreferences {
     public void language(String code) { if(Arrays.asList(CODES).contains(code))data.edit().putString("language",code).apply(); }
     public float speed() { float rate=data.getFloat("speed",1f); return AssistantCommand.isRate(rate)?rate:1f; }
     public void speed(float value) { if(AssistantCommand.isRate(value))data.edit().putFloat("speed",value).apply(); }
+    public double[] homeLocation() {
+        if(!data.contains("homeLatitude") || !data.contains("homeLongitude"))return null;
+        return new double[]{Double.longBitsToDouble(data.getLong("homeLatitude",0)),Double.longBitsToDouble(data.getLong("homeLongitude",0))};
+    }
+    public void homeLocation(double latitude,double longitude) {
+        if(!Double.isFinite(latitude)||!Double.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)return;
+        data.edit().putLong("homeLatitude",Double.doubleToRawLongBits(latitude)).putLong("homeLongitude",Double.doubleToRawLongBits(longitude)).apply();
+    }
     public String contact() { return data.getString("emergencyPhone",""); }
     public boolean contact(String value) { String number=AssistantCommand.normalizePhone(value); if(number.isEmpty())return false; data.edit().putString("emergencyPhone",number).apply(); return true; }
 }
