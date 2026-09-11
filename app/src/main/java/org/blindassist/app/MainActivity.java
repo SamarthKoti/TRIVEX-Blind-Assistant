@@ -41,7 +41,7 @@ public final class MainActivity extends AppCompatActivity {
     private SosController sos;
     private LocationPanel locationFeature;
     private View settingsPanel, sosPanel;
-    private android.app.Dialog settingsDialog, sosDialog;
+    private android.app.Dialog settingsDialog, sosDialog, guideDialog;
     private final SceneNarrator narrator=new SceneNarrator();
     private Spinner languagePicker, speedPicker;
     private EditText contactInput;
@@ -161,6 +161,7 @@ public final class MainActivity extends AppCompatActivity {
         options = new AppPreferences(this);
         createSpeech();
         setupSettings();
+        findViewById(R.id.guideButton).setOnClickListener(v -> openGuide());
         locationFeature=new LocationPanel(this,options,message -> speech.queueStatus(message));
         findViewById(R.id.locationButton).setOnClickListener(v -> openLocation(false));
         voice = new OfflineVoiceActivator(this,new OfflineVoiceActivator.Listener() {
@@ -262,12 +263,29 @@ public final class MainActivity extends AppCompatActivity {
         return dialog;
     }
     private void showPanel(android.app.Dialog dialog) {
+        if(guideDialog!=null && dialog!=guideDialog)guideDialog.dismiss();
         if(dialog!=settingsDialog)settingsDialog.dismiss();if(dialog!=sosDialog)sosDialog.dismiss();
         if(locationFeature!=null)locationFeature.dismiss();
         dialog.show();
         if(dialog.getWindow()!=null) { dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);dialog.getWindow().setGravity(Gravity.BOTTOM); }
     }
-    private void dismissPanels() { settingsDialog.dismiss();sosDialog.dismiss();if(locationFeature!=null)locationFeature.dismiss(); }
+    private void dismissPanels() { if(guideDialog!=null)guideDialog.dismiss(); settingsDialog.dismiss();sosDialog.dismiss();if(locationFeature!=null)locationFeature.dismiss(); }
+    private void openGuide() {
+        if(guideDialog==null) {
+            View content=getLayoutInflater().inflate(R.layout.panel_guide,new FrameLayout(this),false);
+            content.setBackground(new org.blindassist.app.ui.AuroraDrawable());
+            LinearLayout entries=content.findViewById(R.id.guideEntries);
+            for(CommandGuide.Entry entry:CommandGuide.ENTRIES) {
+                TextView command=new TextView(this);command.setText(entry.command);command.setTextSize(18);command.setTextColor(0xFFF7FBFF);
+                command.setTypeface(null,android.graphics.Typeface.BOLD);
+                command.setPadding(0,(int)(16*getResources().getDisplayMetrics().density),0,0);entries.addView(command);
+                TextView purpose=new TextView(this);purpose.setText(entry.purpose);purpose.setTextSize(16);purpose.setTextColor(0xFFE3EEFF);entries.addView(purpose);
+            }
+            guideDialog=makeDialog(content);
+            content.findViewById(R.id.guideClose).setOnClickListener(v -> guideDialog.dismiss());
+        }
+        showPanel(guideDialog);
+    }
     private void openLocation(boolean saveHome) { if(startupPermissionsInFlight)return;dismissPanels();stopCamera();locationFeature.open(saveHome); }
     private void openReading() {
         dismissPanels(); stopCamera();
@@ -284,6 +302,7 @@ public final class MainActivity extends AppCompatActivity {
     private void handleCommand(String raw) {
         AssistantCommand command=AssistantCommand.parse(raw);
         switch(command.kind) {
+            case GUIDE: speech.readDocument(CommandGuide.spoken());break;
             case CAMERA: dismissPanels();requestCameraStart();break;
             case PAUSE: stopCamera();break;
             case READING: openReading();break;

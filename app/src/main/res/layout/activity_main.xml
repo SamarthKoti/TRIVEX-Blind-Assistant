@@ -23,4 +23,5 @@
 <org.blindassist.app.ui.GlassButton android:id="@+id/muteButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="58dp" android:layout_marginStart="8dp" android:text="Auto on" app:icon="@drawable/ic_alerts" app:iconGravity="textStart" />
 </LinearLayout>
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingTop="20dp" android:paddingBottom="8dp" android:text="See beyond sight." android:textSize="17sp" android:fontFamily="sans-serif-light" android:letterSpacing="0.04" android:textColor="#E3EEFF" />
-</LinearLayout></ScrollView></FrameLayout>
+</LinearLayout></ScrollView><org.blindassist.app.ui.GlassButton android:id="@+id/guideButton" style="@style/Widget.Trivex.GlassButton" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="top|end" android:layout_marginTop="14dp" android:layout_marginEnd="16dp" android:minWidth="48dp" android:minHeight="48dp" android:padding="0dp" android:text="?" android:textSize="22sp" android:contentDescription="Guide Manual" />
+</FrameLayout>

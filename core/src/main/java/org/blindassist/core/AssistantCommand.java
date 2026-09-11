@@ -3,7 +3,7 @@ import java.util.*;
 
 /** Exact grammar; English control phrases are independent of spoken output language. */
 public final class AssistantCommand {
-    public enum Kind { NONE, CAMERA, PAUSE, READING, SETTINGS, SOS, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
+    public enum Kind { NONE, GUIDE, CAMERA, PAUSE, READING, SETTINGS, SOS, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
     public final Kind kind;
     public final String value;
     private AssistantCommand(Kind kind,String value) { this.kind=kind; this.value=value; }
@@ -12,6 +12,7 @@ public final class AssistantCommand {
         if(raw==null) return of(Kind.NONE);
         String s=raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
         switch(s) {
+            case "how to use": return of(Kind.GUIDE);
             case "open camera": case "start camera": return of(Kind.CAMERA);
             case "pause camera": case "close camera": case "stop detection": return of(Kind.PAUSE);
             case "reading mode": case "start reading mode": case "open reading mode": return of(Kind.READING);
