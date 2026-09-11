@@ -290,6 +290,7 @@ public final class MainActivity extends AppCompatActivity {
             case SETTINGS: showPanel(settingsDialog);break;
             case SOS: showPanel(sosDialog);break;
             case SHOW_LOCATION: openLocation(false);break;
+            case HOME_ADDRESS: dismissPanels();stopCamera();locationFeature.readHome();break;
             case SET_HOME_LOCATION: openLocation(true);break;
             case EMERGENCY: showPanel(sosDialog);requestEmergency();break;
             case CALL: showPanel(sosDialog);requestSos(false);break;

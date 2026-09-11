@@ -17,9 +17,12 @@ public final class AppPreferences {
         if(!data.contains("homeLatitude") || !data.contains("homeLongitude"))return null;
         return new double[]{Double.longBitsToDouble(data.getLong("homeLatitude",0)),Double.longBitsToDouble(data.getLong("homeLongitude",0))};
     }
-    public void homeLocation(double latitude,double longitude) {
+    public String[] homeAddress() { return new String[]{data.getString("homeArea",""),data.getString("homeCity",""),data.getString("homeDistrict",""),data.getString("homePostal","")}; }
+    public void homeLocation(double latitude,double longitude) { homeLocation(latitude,longitude,new String[]{"","","",""}); }
+    public void homeLocation(double latitude,double longitude,String[] fields) {
         if(!Double.isFinite(latitude)||!Double.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)return;
-        data.edit().putLong("homeLatitude",Double.doubleToRawLongBits(latitude)).putLong("homeLongitude",Double.doubleToRawLongBits(longitude)).apply();
+        data.edit().putLong("homeLatitude",Double.doubleToRawLongBits(latitude)).putLong("homeLongitude",Double.doubleToRawLongBits(longitude))
+            .putString("homeArea",fields[0]).putString("homeCity",fields[1]).putString("homeDistrict",fields[2]).putString("homePostal",fields[3]).apply();
     }
     public String contact() { return data.getString("emergencyPhone",""); }
     public boolean contact(String value) { String number=AssistantCommand.normalizePhone(value); if(number.isEmpty())return false; data.edit().putString("emergencyPhone",number).apply(); return true; }
