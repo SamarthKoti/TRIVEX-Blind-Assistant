@@ -1,6 +1,6 @@
 # TRIVEX — Java Android app
 
-A Java + XML Android project for continuous, offline object awareness on the realme 13 Pro 5G.
+A Java + XML Android project for continuous, offline object awareness on the mobile.
 
 ## Technology
 
