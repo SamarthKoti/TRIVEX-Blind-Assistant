@@ -15,6 +15,8 @@ public final class CameraAnalyzer implements ImageAnalysis.Analyzer {
         /** admittedAt is processing-admission time, not the camera exposure timestamp. */
         void onResult(List<Detection> detections, long inferenceMs, long admittedAt);
         void onError(Exception error);
+        /** Borrowed upright bitmap; optional consumers must copy before returning. */
+        default void onFrame(Bitmap frame, long capturedAt) { }
     }
     private final YoloDetector detector;
     private final Listener listener;
@@ -37,6 +39,11 @@ public final class CameraAnalyzer implements ImageAnalysis.Analyzer {
                 Matrix matrix = new Matrix(); matrix.postRotate(rotation);
                 upright = Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),matrix,true);
             }
+            // Offer a fresh frame before synchronous YOLO can age it beyond the admission limit.
+            try { listener.onFrame(upright, now); }
+            catch (RuntimeException error) {
+                if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexGemini","Frame handoff failed: "+error.getClass().getSimpleName());
+            }
             long inferenceStart = SystemClock.elapsedRealtime();
             List<Detection> detections = detector.detect(upright);
             listener.onResult(detections, SystemClock.elapsedRealtime() - inferenceStart, now);
@@ -49,4 +56,3 @@ public final class CameraAnalyzer implements ImageAnalysis.Analyzer {
         }
     }
 }
-

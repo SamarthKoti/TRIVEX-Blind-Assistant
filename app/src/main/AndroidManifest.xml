@@ -13,7 +13,7 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.camera" android:required="true" />
-    <!-- Internet is used only for map tiles. Detection and speech recognition remain offline. -->
+    <!-- Internet supports map tiles and optional Camera Gemini context. YOLO and speech recognition remain offline. -->
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>

@@ -55,6 +55,10 @@ public final class MainActivity extends AppCompatActivity {
         }
     });
     private YoloDetector detector;
+    private GeminiCamera gemini;
+    private long lastGeminiSpeech;
+    private String lastGeminiText="";
+    private String geminiStatus="Gemini connecting";
     private ProcessCameraProvider cameraProvider;
     private ImageAnalysis analysis;
     private Preview boundPreview;
@@ -75,7 +79,8 @@ public final class MainActivity extends AppCompatActivity {
     private final Runnable resumeVoice = () -> reconcileVoice();
     private boolean running, starting, loading, muted, showDetails;
     private volatile boolean destroyed;
-    private long generation, startedAt, lastResult, fpsWindow;
+    private volatile long generation;
+    private long startedAt, lastResult, fpsWindow;
     private int frameCount;
     private float fps;
     private long inferenceMs, processingMs;
@@ -122,6 +127,18 @@ public final class MainActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        gemini=new GeminiCamera(BuildConfig.GEMINI_API_KEY,(text,capturedAt,token) -> main.post(() -> {
+            long now=SystemClock.elapsedRealtime();
+            if(cameraContextActive() && !muted && token==gemini.session()
+                && CameraContextSpeech.eligible(text,capturedAt,now,lastGeminiText,lastGeminiSpeech)
+                && !speech.isSpeaking() && speech.speak(now-capturedAt>8000 ? earlierViewPrefix()+text : text,AlertPriority.INFO,false)) {
+                lastGeminiSpeech=now; lastGeminiText=text; narrator.accept(now);
+                GeminiCamera.diagnostic("Gemini response accepted by TTS");
+            } else GeminiCamera.diagnostic("Gemini speech suppressed: active="+cameraContextActive()+", muted="+muted+", busy="+(speech!=null && speech.isSpeaking())+", ageMs="+(now-capturedAt));
+        }));
+        gemini.setStatusListener((message,token) -> main.post(() -> {
+            if(cameraContextActive() && token==gemini.session()) { geminiStatus=message; render(); }
+        }));
         startupPermissionsInFlight=state!=null && state.getBoolean("startupPermissionsInFlight",false);
         setContentView(R.layout.activity_main);
         View root = findViewById(R.id.root);
@@ -263,6 +280,7 @@ public final class MainActivity extends AppCompatActivity {
         return dialog;
     }
     private void showPanel(android.app.Dialog dialog) {
+        if(gemini!=null)gemini.stop();
         if(guideDialog!=null && dialog!=guideDialog)guideDialog.dismiss();
         if(dialog!=settingsDialog)settingsDialog.dismiss();if(dialog!=sosDialog)sosDialog.dismiss();
         if(locationFeature!=null)locationFeature.dismiss();
@@ -302,7 +320,7 @@ public final class MainActivity extends AppCompatActivity {
     private void handleCommand(String raw) {
         AssistantCommand command=AssistantCommand.parse(raw);
         switch(command.kind) {
-            case GUIDE: speech.readDocument(CommandGuide.spoken());break;
+            case GUIDE: gemini.stop();speech.readDocument(CommandGuide.spoken());break;
             case CAMERA: dismissPanels();requestCameraStart();break;
             case PAUSE: stopCamera();break;
             case READING: openReading();break;
@@ -343,6 +361,7 @@ public final class MainActivity extends AppCompatActivity {
             }
             @Override public void onActivity(boolean speaking) { if(voice!=null)voice.setPaused(speaking); }
             @Override public void onSpoken(String text) {
+                if(running && !lastGeminiText.isEmpty() && text.endsWith(lastGeminiText))GeminiCamera.diagnostic("Gemini TTS playback started");
                 if (!destroyed) { lastSpoken = text; render(); }
             }
         });
@@ -400,6 +419,9 @@ public final class MainActivity extends AppCompatActivity {
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build();
                 pipeline.setAnalyzer(executor, new CameraAnalyzer(currentDetector, new CameraAnalyzer.Listener() {
+                    @Override public void onFrame(android.graphics.Bitmap frame, long capturedAt) {
+                        if(session==generation && SystemClock.elapsedRealtime()-capturedAt<=1000)gemini.offer(frame);
+                    }
                     @Override public void onResult(List<Detection> detections, long timeMs, long admittedAt) {
                         main.post(() -> {
                             if (!destroyed && session == generation && running) accept(detections,timeMs,admittedAt);
@@ -417,6 +439,7 @@ public final class MainActivity extends AppCompatActivity {
                 cameraProvider.bindToLifecycle(this,CameraSelector.DEFAULT_BACK_CAMERA,cameraPreview,pipeline);
                 analysis = pipeline; boundPreview=cameraPreview;
                 starting = false; running = true; startedAt = SystemClock.elapsedRealtime();
+                gemini.enable(cameraContextActive() && !muted,options.language(),objects);
                 lastResult = 0; fpsWindow = startedAt; frameCount = 0;
                 status = "Observing your surroundings"; lastSpoken = "Waiting for an observation";
                 preview.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -429,7 +452,23 @@ public final class MainActivity extends AppCompatActivity {
         }, ContextCompat.getMainExecutor(this));
     }
 
+    private String earlierViewPrefix() {
+        switch(options.language()) {
+            case "hi": return "कुछ क्षण पहले का दृश्य: ";
+            case "kn": return "ಕೆಲವು ಕ್ಷಣಗಳ ಹಿಂದಿನ ದೃಶ್ಯ: ";
+            case "mr": return "काही क्षणांपूर्वीचे दृश्य: ";
+            case "te": return "కొన్ని క్షణాల క్రితం దృశ్యం: ";
+            default: return "Earlier camera view: ";
+        }
+    }
+    private boolean cameraContextActive() {
+        return running && resumed && !destroyed && speech!=null && !speech.isReading()
+            && (settingsDialog==null || !settingsDialog.isShowing())
+            && (sosDialog==null || !sosDialog.isShowing())
+            && (guideDialog==null || !guideDialog.isShowing());
+    }
     private void accept(List<Detection> detections, long timeMs, long admittedAt) {
+        gemini.enable(cameraContextActive() && !muted,options.language(),objects);
         long now = SystemClock.elapsedRealtime();
         processingMs = now - admittedAt; inferenceMs = timeMs;
         if (processingMs < 0 || processingMs > 1000) {
@@ -454,22 +493,15 @@ public final class MainActivity extends AppCompatActivity {
         objects = text.length() == 0 ? "No current observations" : text.toString();
         status = "Observing your surroundings";
         render();
-        if(!muted && !speech.isSpeaking()) {
-            String automatic=narrator.propose(ordered,now,options.language());
-            if(automatic!=null && speech.speak(automatic,AlertPriority.INFO,false))narrator.accept(now);
-        }
+        // Camera narration is exclusively Gemini; local YOLO results stay visual only.
     }
     private void describe() {
-        String text="Detection is paused. Open camera first.";
-        if(running) {
-            long now=SystemClock.elapsedRealtime();StringBuilder description=new StringBuilder();int count=0;
-            for(TrackedObject object:currentObjects) if(object.seenCount>=2 && now-object.lastSeenMs<=700 && ++count<=3)
-                description.append(LanguageText.object(options.language(),object.detection.label,object.direction)).append(" ");
-            text=description.length()==0 ? LanguageText.empty(options.language()) : description.toString();
-        }
-        speech.speak(text,AlertPriority.INFO,true);
+        if(running)gemini.requestDescription();
+        else speech.speak("Detection is paused. Open camera first.",AlertPriority.INFO,true);
     }
     private void stopCamera() {
+        if(gemini!=null)gemini.stop();
+        lastGeminiSpeech=0; lastGeminiText="";
         generation++; starting = false; running = false; pendingStart = false;
         if (analysis != null) { analysis.clearAnalyzer(); if(cameraProvider!=null)cameraProvider.unbind(analysis); analysis = null; }
         if(cameraProvider!=null && boundPreview!=null)cameraProvider.unbind(boundPreview);
@@ -568,6 +600,7 @@ public final class MainActivity extends AppCompatActivity {
     }
     @Override protected void onPause() {
         resumed = false; main.removeCallbacks(resumeVoice);
+        if(gemini!=null)gemini.stop();
         if (voice != null) voice.setActive(false);
         super.onPause();
     }
@@ -577,6 +610,7 @@ public final class MainActivity extends AppCompatActivity {
         stopCamera();pendingStart=awaitingCamera;super.onStop();
     }
     @Override protected void onDestroy() {
+        if(gemini!=null)gemini.close();
         if(locationFeature!=null)locationFeature.close();
         destroyed = true; dismissPanels(); if(sos!=null)sos.close(); main.removeCallbacks(watchdog);
         main.removeCallbacks(resumeVoice);

@@ -1,4 +1,5 @@
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape><solid android:color="#164881" /></shape></item>
-    <item android:left="16dp" android:top="16dp" android:right="16dp" android:bottom="16dp"><bitmap android:src="@drawable/trivex_launcher_art" android:gravity="fill" android:filter="true" /></item>
-</layer-list>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="16.6667%">
+    <bitmap android:src="@drawable/trivex_launcher_art"
+        android:gravity="fill" android:filter="true" />
+</inset>

@@ -1,5 +1,10 @@
 plugins { id 'com.android.application' }
+def localSecrets = new Properties()
+if (rootProject.file('local.properties').exists()) {
+    rootProject.file('local.properties').withInputStream { localSecrets.load(it) }
+}
 android {
+    buildFeatures { buildConfig true }
     namespace 'org.blindassist.app'
     compileSdk 36
     defaultConfig {
@@ -14,7 +19,11 @@ android {
         debug { storeFile file("${rootDir}/work/debug.keystore") }
     }
     buildTypes {
+        debug {
+            buildConfigField 'String', 'GEMINI_API_KEY', groovy.json.JsonOutput.toJson(localSecrets.getProperty('GEMINI_API_KEY', '').trim())
+        }
         release {
+            buildConfigField 'String', 'GEMINI_API_KEY', '""'
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -26,6 +35,7 @@ android {
     androidResources { noCompress += 'onnx' }
 }
 dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation project(':core')
     implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation 'androidx.activity:activity:1.11.0'
