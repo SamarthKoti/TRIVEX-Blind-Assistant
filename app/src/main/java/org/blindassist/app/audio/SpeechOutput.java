@@ -75,9 +75,10 @@ public final class SpeechOutput implements AutoCloseable {
     public boolean isSpeaking() { return !pending.isEmpty() || (engine != null && engine.isSpeaking()); }
     public void applyPreferences() { if (!closed && initialized) { stop(); ready=false; initialize(TextToSpeech.SUCCESS); } }
     public boolean isReading() { return reading; }
-    public boolean readDocument(String text) {
+    public boolean readDocument(String text) { return readDocument(text,12000); }
+    public boolean readDocument(String text,int characterLimit) {
         if(closed || !ready || text==null || text.trim().isEmpty())return false;
-        stop();int maximum=Math.min(text.length(),12000);
+        stop();int maximum=Math.min(text.length(),characterLimit);
         for(int start=0;start<maximum;) {
             int end=Math.min(start+280,maximum);
             if(end<maximum) {

@@ -7,7 +7,7 @@ public final class CameraContextSpeech {
         return text!=null && !text.trim().isEmpty() && text.length()<=300
             && !text.trim().matches("(?i)SKIP[.!]?")
             && now>=capturedAt && now-capturedAt<=15000
-            && (spokenAt==0 || now-spokenAt>=8000)
+            && (spokenAt==0 || now-spokenAt>=3000)
             && !text.trim().equalsIgnoreCase(previous.trim());
     }
 }

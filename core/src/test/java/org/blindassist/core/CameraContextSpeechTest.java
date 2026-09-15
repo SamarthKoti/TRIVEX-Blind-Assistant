@@ -17,7 +17,7 @@ public class CameraContextSpeechTest {
     }
     @Test public void unchangedContextAndBusyCadenceAreSuppressed() {
         assertFalse(CameraContextSpeech.eligible(" CHAIR AHEAD. ",20000,21000,"Chair ahead.",1000));
-        assertFalse(CameraContextSpeech.eligible("Person ahead.",20000,21000,"Chair ahead.",18000));
+        assertFalse(CameraContextSpeech.eligible("Person ahead.",20000,21000,"Chair ahead.",19000));
     }
     @Test public void silenceAndExcessiveResponsesAreNotSpoken() {
         assertFalse(CameraContextSpeech.eligible("SKIP.",10000,11000,"",0));

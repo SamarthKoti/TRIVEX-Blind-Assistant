@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/readerRoot" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@drawable/trivex_background">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reader_title" android:textSize="32sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reader_help" android:textSize="17sp" android:layout_marginTop="12dp" />
-        <androidx.camera.view.PreviewView android:id="@+id/readerPreview" android:layout_width="match_parent" android:layout_height="280dp" android:layout_marginTop="16dp" android:importantForAccessibility="no" />
-        <TextView android:id="@+id/readerStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="18sp" android:layout_marginTop="12dp" android:accessibilityLiveRegion="polite" />
-        <org.blindassist.app.ui.GlassButton android:id="@+id/readerCapture" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:text="@string/capture_read" />
+        <FrameLayout android:id="@+id/readerCameraFrame" android:layout_width="match_parent" android:layout_height="480dp" android:layout_marginTop="16dp">
+            <androidx.camera.view.PreviewView android:id="@+id/readerPreview" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/readerSnapshotImage" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" />
+            <org.blindassist.app.ui.GlassButton android:id="@+id/readerCapture" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="bottom|center_horizontal" android:layout_margin="12dp" android:contentDescription="@string/reader_snapshot" android:drawableTop="@drawable/ic_reader_snapshot" android:padding="12dp" />
+        </FrameLayout>
+        <org.blindassist.app.ui.GlassButton android:id="@+id/readerStart" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:text="@string/reader_start" />
         <org.blindassist.app.ui.GlassButton android:id="@+id/readerStop" style="@style/Widget.Trivex.GlassButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:text="@string/stop_reading" />
+        <TextView android:id="@+id/readerStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="18sp" android:layout_marginTop="12dp" android:accessibilityLiveRegion="polite" />
         <TextView android:id="@+id/readerText" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reader_empty" android:textSize="20sp" android:textIsSelectable="true" android:layout_marginTop="20dp" android:lineSpacingExtra="5dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reader_note" android:textSize="14sp" android:layout_marginTop="20dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reader_instructions" android:textSize="14sp" android:layout_marginTop="20dp" />
         <org.blindassist.app.ui.GlassButton android:id="@+id/readerBack" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:text="@string/back_to_objects" />
     </LinearLayout>
 </ScrollView>

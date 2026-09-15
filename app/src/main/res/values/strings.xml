@@ -8,10 +8,10 @@
     <string name="voice_off">Voice activation off · tap to enable</string>
     <string name="voice_help">Say “open camera”, “open reading mode”, “open settings”, “mute alerts” or “sos call”. English commands work while this app is visible. Listening pauses during assistant speech.</string>
     <string name="read_text">Read text offline</string>
-    <string name="reader_title">Read text</string>
+    <string name="reader_title">Reading Mode</string>
     <string name="reader_help">Point the camera at clear, well-lit text. Reading starts automatically.</string>
     <string name="capture_read">Capture and read</string>
-    <string name="stop_reading">Stop speaking</string>
+    <string name="stop_reading">Stop Reading</string>
     <string name="back_to_objects">Back to object detection</string>
     <string name="reader_empty">No text captured yet</string>
     <string name="reader_note">Reads English, Hindi, Kannada, Marathi and Telugu using your selected language. OCR may miss or misread text.</string>
@@ -37,4 +37,7 @@
     <string name="hide_details">Hide performance details</string>
     <string name="awareness_note">Additional environmental awareness. Walking routes and distances are not assessed.</string>
     <string name="camera_activation_lines">Double tap\nor say\n“open camera”</string>
+    <string name="reader_start">Start Reading</string>
+    <string name="reader_snapshot">Take snapshot</string>
+    <string name="reader_instructions">Instructions:\n“open reading mode” → opens silently\n“start reading” → reads displayed text\n“stop reading” → stops speech\n“take snapshot” or “click photo” → freezes a photo for reading</string>
 </resources>

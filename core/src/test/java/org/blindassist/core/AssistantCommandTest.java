@@ -4,6 +4,17 @@ import static org.junit.Assert.*;
 public class AssistantCommandTest {
     @Test public void newControlPhrases() { assertEquals(AssistantCommand.Kind.READING,AssistantCommand.parse("reading mode").kind);assertEquals(AssistantCommand.Kind.CALL,AssistantCommand.parse("emergency call").kind);assertEquals(AssistantCommand.Kind.LOCATION,AssistantCommand.parse("emergency location").kind);assertEquals(AssistantCommand.Kind.MUTE,AssistantCommand.parse("auto off").kind);assertEquals(AssistantCommand.Kind.UNMUTE,AssistantCommand.parse("auto on").kind);assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("do not emergency call").kind); }
     @Test public void standaloneEmergency() { assertEquals(AssistantCommand.Kind.EMERGENCY,AssistantCommand.parse(" EMERGENCY ").kind);assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("do not emergency").kind);assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("emergency please").kind); }
+    @Test public void readingStopAndObjectSwitch() {
+        assertEquals(AssistantCommand.Kind.STOP_READING,AssistantCommand.parse("stop reading").kind);
+        assertEquals(AssistantCommand.Kind.CAMERA,AssistantCommand.parse("open object detection mode").kind);
+        assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("do not stop reading").kind);
+    }
+    @Test public void snapshotReadingCommands() {
+        assertEquals(AssistantCommand.Kind.START_READING,AssistantCommand.parse("start reading").kind);
+        assertEquals(AssistantCommand.Kind.SNAPSHOT,AssistantCommand.parse("take snapshot").kind);
+        assertEquals(AssistantCommand.Kind.SNAPSHOT,AssistantCommand.parse("click photo").kind);
+        assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("do not take snapshot").kind);
+    }
     @Test public void modes() { assertEquals(AssistantCommand.Kind.READING,AssistantCommand.parse("open reading mode").kind); }
     @Test public void offlineKannadaAlias() { assertEquals("kn",AssistantCommand.parse("change the language to three").value);assertEquals("kn",AssistantCommand.parse("change language to canada").value); }
     @Test public void languages() { assertEquals("kn",AssistantCommand.parse("change the language to Kannada").value); assertEquals("te",AssistantCommand.parse("change language to telgu").value); }
