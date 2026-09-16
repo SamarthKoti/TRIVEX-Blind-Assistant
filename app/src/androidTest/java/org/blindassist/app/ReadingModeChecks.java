@@ -13,13 +13,14 @@ import java.util.concurrent.*;
 /** Real TTS/camera controls, rendered OCR fixtures and simulated OCR movement. */
 public final class ReadingModeChecks extends Instrumentation {
     private int passed,failed,saved;
+    private boolean commandHealth;
     private final StringBuilder report=new StringBuilder();
     private TextReaderActivity activity;
     private MainActivity home;
     private SpeechOutput speech;
     private final String document="The first line has several clearly spoken words.\nThe second line continues in the correct order.\nThe final line finishes this short reading test.";
     private interface Check { void run() throws Exception; }
-    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    @Override public void onCreate(Bundle args){super.onCreate(args);commandHealth=args!=null&&"true".equals(args.getString("commandHealth"));start();}
     private void require(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     private void test(String name,Check check){
         try{check.run();passed++;report.append("PASS ");}catch(Exception|AssertionError e){failed++;report.append("FAIL ").append(e).append(" ");}
@@ -77,6 +78,8 @@ public final class ReadingModeChecks extends Instrumentation {
         require(error[0]==null&&result[0].replaceAll("\\s+"," ").equals(text.replaceAll("\\s+"," ")),"OCR start/order/end mismatch");
     }
     @Override public void onStart(){
+        if(commandHealth){new CommandHealthChecks(this).run();return;}
+        AppPreferences prefs=new AppPreferences(getTargetContext());String savedLanguage=prefs.language();float savedSpeed=prefs.speed();prefs.language("en");prefs.speed(1f);
         test("1 open Reading Mode silently",()->open());
         test("2 live Start uses first available OCR",()->{feed(document);command("start reading");require(speech.isReading(),"Live Start failed");});
         test("3 live Stop during first line",()->{waitFor(()->require(speech.readingPosition()>0,"No word progress callback"));pause();require(saved<document.indexOf('\n'),"Missed first line");});
@@ -108,6 +111,7 @@ public final class ReadingModeChecks extends Instrumentation {
             require(((TextView)activity.findViewById(R.id.readerBack)).getText().toString().equals("Back to Home"),"Wrong button label");exit(true);
         });
         test("17 Back to Home while paused",()->{open();feed(document);command("start reading");pause();exit(false);});
+        prefs.language(savedLanguage);prefs.speed(savedSpeed);
         Bundle result=new Bundle();result.putString("stream",report+"Passed: "+passed+" Failed: "+failed+"\n");finish(failed==0?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
     }
 }

@@ -10,13 +10,13 @@ public final class CommandGuide {
     public static final List<Entry> ENTRIES;
     static {
         List<Entry> list=new ArrayList<>();
-        add(list,"Start object detection.","open camera","start camera");
+        add(list,"Start object detection.","open camera","start camera","open object detection mode");
         add(list,"Stop object detection.","pause camera","close camera","stop detection");
         add(list,"Open the reader.","open reading mode","start reading mode","reading mode");
         add(list,"Hear the detected text.","start reading");
-        add(list,"Stop the reading and keep the reader open.","stop reading");
+        add(list,"Pause reading. Say start reading to resume.","stop reading");
         add(list,"Capture a still image for stable reading.","take snapshot","click photo");
-        add(list,"Close the reader and return to object detection.","stop reading mode");
+        add(list,"Return to Home.","back to home");
         add(list,"Open Settings.","open settings");
         add(list,"Open SOS controls.","open s o s");
         add(list,"Hear your current location.","location","current location");
@@ -42,7 +42,7 @@ public final class CommandGuide {
     }
     private static void add(List<Entry> list,String purpose,String... commands) { for(String command:commands)list.add(new Entry(command,purpose)); }
     public static String spoken() {
-        StringBuilder text=new StringBuilder("Here is the TRIVEX guide. Speak commands between announcements. Some commands have alternative phrases.\n");
+        StringBuilder text=new StringBuilder("Here is the TRIVEX guide. Some commands have alternative phrases.\n");
         for(Entry entry:ENTRIES)text.append("Say ").append(entry.command.replace("[phone number]","followed by your phone number")).append(". ").append(entry.purpose).append('\n');
         return text.toString();
     }

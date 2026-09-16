@@ -188,6 +188,7 @@ public final class MainActivity extends AppCompatActivity {
                 if (!destroyed) { voiceFailed = true; voiceError=message;voiceStatus.setText(message);render(); }
             }
         });
+        voice.setRealtimeControls(true);
         voiceButton.setOnClickListener(v -> {
             if(startupPermissionsInFlight)return;
             if (voiceEnabled && !voiceFailed) {
@@ -320,6 +321,7 @@ public final class MainActivity extends AppCompatActivity {
     private void handleCommand(String raw) {
         AssistantCommand command=AssistantCommand.parse(raw);
         switch(command.kind) {
+            case BACK_HOME: dismissPanels();stopCamera();speech.stop();break;
             case GUIDE: gemini.stop();speech.readDocument(CommandGuide.spoken());break;
             case CAMERA: dismissPanels();requestCameraStart();break;
             case PAUSE: stopCamera();break;
@@ -335,8 +337,8 @@ public final class MainActivity extends AppCompatActivity {
             case CANCEL: stopService(new Intent(this,EmergencyLocationService.class));sos.cancel();speech.stop();break;
             case MUTE: if(!muted)muteButton.performClick();break;
             case UNMUTE: if(muted)muteButton.performClick();break;
-            case LANGUAGE: languagePicker.setSelection(Arrays.asList(AppPreferences.CODES).indexOf(command.value));break;
-            case SPEED: for(int i=0;i<AppPreferences.RATES.length;i++)if(AppPreferences.RATES[i]==Float.parseFloat(command.value))speedPicker.setSelection(i);break;
+            case LANGUAGE: options.language(command.value); speech.applyPreferences(); narrator.reset(); languagePicker.setSelection(Arrays.asList(AppPreferences.CODES).indexOf(command.value));break;
+            case SPEED: options.speed(Float.parseFloat(command.value)); speech.applyPreferences(); narrator.reset(); for(int i=0;i<AppPreferences.RATES.length;i++)if(AppPreferences.RATES[i]==options.speed())speedPicker.setSelection(i);break;
             case CONTACT: contactInput.setText(command.value);saveContact(command.value);break;
             case DETAILS: break;
             case HIDE_DETAILS: break;
@@ -359,8 +361,9 @@ public final class MainActivity extends AppCompatActivity {
             @Override public void onProblem(String problem) {
                 if (!destroyed) { speechError = problem; render(); }
             }
-            @Override public void onActivity(boolean speaking) { if(voice!=null)voice.setPaused(speaking); }
+            @Override public void onActivity(boolean speaking) { if(voice!=null)voice.setOutputSpeaking(speaking); }
             @Override public void onSpoken(String text) {
+                if(voice!=null)voice.setOutputText(text);
                 if(running && !lastGeminiText.isEmpty() && text.endsWith(lastGeminiText))GeminiCamera.diagnostic("Gemini TTS playback started");
                 if (!destroyed) { lastSpoken = text; render(); }
             }
@@ -637,7 +640,7 @@ public final class MainActivity extends AppCompatActivity {
         if (voice == null || destroyed) return;
         main.removeCallbacks(resumeVoice);
         boolean enabled = resumed && voiceEnabled && !voiceFailed && !startupPermissionsInFlight;
-        voice.setPaused(speech != null && speech.isSpeaking());
+        voice.setOutputSpeaking(speech != null && speech.isSpeaking());
         if (enabled && ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             enabled = false; voiceStatus.setText("Microphone permission needed. Enable voice activation again.");
         }

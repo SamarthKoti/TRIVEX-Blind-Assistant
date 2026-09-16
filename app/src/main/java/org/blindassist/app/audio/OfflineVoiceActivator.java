@@ -10,6 +10,7 @@ import org.json.*;
 import org.vosk.*;
 import org.vosk.android.*;
 import org.blindassist.core.AssistantCommand;
+import org.blindassist.core.VoiceCommandPolicy;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -33,7 +34,14 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     private boolean requested;
     private volatile boolean paused;
     private volatile boolean closed;
-    private volatile boolean readingControls;
+    private volatile boolean readingControls,realtimeControls,outputSpeaking;
+    private volatile String outputText="";
+    private volatile long outputHoldUntil;
+    private String partialCandidate="";
+    private long partialSince;
+    public void setRealtimeControls(boolean enabled) { realtimeControls=enabled; }
+    public void setOutputSpeaking(boolean speaking) { outputSpeaking=speaking;if(!speaking)outputHoldUntil=android.os.SystemClock.elapsedRealtime()+800; }
+    public void setOutputText(String text) { outputText=text==null?"":text; }
     private String lastPartial="";
     private long lastPartialTime;
     public void setReadingControls(boolean enabled) { readingControls=enabled; }
@@ -55,28 +63,30 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                 if (ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
                     throw new SecurityException("Microphone permission missing");
                 org.json.JSONArray grammar=new org.json.JSONArray();
-                for(String phrase:new String[]{"back to home","start reading","take snapshot","click photo","stop reading","open object detection mode","how to use","open camera","start camera","pause camera","close camera","stop detection","open reading mode","start reading mode","reading mode","open settings","open s o s","s o s call","s o s location","location","current location","my home address","set home location","emergency","emergency call","emergency location","cancel","cancel s o s","stop speaking","auto on","auto off","mute automatic alerts","mute alerts","enable automatic alerts","describe surroundings","disable voice activation","set emergency number","plus","zero","one","two","three","four","five","six","seven","eight","nine","[unk]"})grammar.put(phrase);
-                for(String language:new String[]{"english","hindi","canada","marathi","telugu","three"}) { grammar.put("change the language to "+language);grammar.put("change language to "+language); }
+                for(String phrase:new String[]{"back to home","start reading","take snapshot","click photo","stop reading","open object detection mode","how to use","open camera","start camera","pause camera","close camera","stop detection","open reading mode","start reading mode","reading mode","open settings","open s o s","s o s call","s o s location","location","current location","my home address","set home location","emergency","emergency call","emergency location","cancel","cancel s o s","stop speaking","auto on","auto off","mute automatic alerts","mute alerts","enable automatic alerts","unmute alerts","describe surroundings","disable voice activation","set emergency number","plus","zero","one","two","three","four","five","six","seven","eight","nine","[unk]"})grammar.put(phrase);
+                for(String language:new String[]{"english","hindi","kannada","canada","marathi","telugu","telgu","three"}) { grammar.put("change the language to "+language);grammar.put("change language to "+language); }
                 for(String speed:new String[]{"zero point seven five","one","one point two five","one point five","two"}) { grammar.put("fix to "+speed);grammar.put("fix to "+speed+" times"); }
                 recognizer = new Recognizer(model,16000f,grammar.toString());
                 recognizer.setWords(true);
-                if(readingControls)readingService=new ReadingVoiceStream(context,recognizer);
+                if(readingControls || realtimeControls)readingService=new ReadingVoiceStream(context,recognizer);
                 else service = new SpeechService(recognizer,16000f);
                 if (!valid(token)) { releaseRecording(); return; }
                 RecognitionListener recognitionListener=new RecognitionListener() {
                     @Override public void onPartialResult(String result) {
-                        if(!readingControls || !valid(token) || paused)return;
+                        if(!valid(token) || paused)return;
                         try {
-                            String command=org.blindassist.core.ReadingVoiceControl.command(new JSONObject(result).optString("partial"));
-                            if(command.isEmpty())return;
+                            String raw=new JSONObject(result).optString("partial").trim();
+                            String interrupt=readingControls?org.blindassist.core.ReadingVoiceControl.command(raw):"";
+                            String command=interrupt.isEmpty()?raw:interrupt;
                             main.post(() -> {
                                 if(!valid(token) || paused)return;
+                                AssistantCommand parsed=AssistantCommand.parse(command);
+                                if(!VoiceCommandPolicy.fast(parsed.kind) || !VoiceCommandPolicy.available(parsed.kind,readingControls)) {partialCandidate="";return;}
                                 long now=android.os.SystemClock.elapsedRealtime();
-                                if(command.equals(lastPartial) && now-lastPartialTime<1500)return;
-                                lastPartial=command;lastPartialTime=now;
-                                listener.onCommand(command);
-                                if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexReadingVoice","Partial control: "+command);
-                                worker.execute(() -> { if(valid(token)){if(service!=null)service.reset();if(readingService!=null)readingService.reset();} });
+                                if(!command.equals(partialCandidate)){partialCandidate=command;partialSince=now;}
+                                boolean immediate=!interrupt.isEmpty() || parsed.kind==AssistantCommand.Kind.CANCEL;
+                                if(!immediate && now-partialSince<180)return;
+                                deliver(command,token,true);
                             });
                         } catch(JSONException ignored) { }
                     }
@@ -86,16 +96,14 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                         try {
                             JSONObject parsed = new JSONObject(result);
                             JSONArray words = parsed.optJSONArray("result");
-                            double confidence = words == null || words.length() == 0 ? 0 : 1;
-                            if (words != null) for (int i=0;i<words.length();i++)
-                                confidence = Math.min(confidence,words.getJSONObject(i).optDouble("conf",0));
-                            String command=parsed.optString("text");
-                            if (Double.isFinite(confidence) && confidence>=.75 && confidence<=1 && AssistantCommand.parse(command).kind!=AssistantCommand.Kind.NONE) {
-                                if(readingControls)main.post(() -> {
-                                    if(valid(token) && !(command.equals(lastPartial) && android.os.SystemClock.elapsedRealtime()-lastPartialTime<1500))listener.onCommand(command);
-                                });
-                                else listener.onCommand(command);
+                            double minimum=words==null||words.length()==0?0:1,average=0;
+                            if(words!=null)for(int i=0;i<words.length();i++) {
+                                double value=words.getJSONObject(i).optDouble("conf",0);minimum=Math.min(minimum,value);average+=value;
                             }
+                            if(words!=null&&words.length()>0)average/=words.length();
+                            String command=parsed.optString("text").trim();
+                            AssistantCommand.Kind kind=AssistantCommand.parse(command).kind;
+                            if(VoiceCommandPolicy.confidence(kind,minimum,average))main.post(()->deliver(command,token,false));
                         } catch (JSONException ignored) { /* Invalid results cannot activate anything. */ }
                     }
                     @Override public void onError(Exception error) { reportFailure(token); }
@@ -108,6 +116,16 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                 releaseRecording(); main.post(() -> reportFailure(token));
             }
         });
+    }
+    private void deliver(String command,long token,boolean partial) {
+        if(!valid(token)||paused||!VoiceCommandPolicy.available(AssistantCommand.parse(command).kind,readingControls)
+            || VoiceCommandPolicy.echo(command,outputText,outputSpeaking || android.os.SystemClock.elapsedRealtime()<outputHoldUntil))return;
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(command.equals(lastPartial)&&now-lastPartialTime<1200)return;
+        lastPartial=command;lastPartialTime=now;partialCandidate="";
+        if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Accepted "+AssistantCommand.parse(command).kind+" via "+(partial?"partial":"final"));
+        listener.onCommand(command);
+        worker.execute(()->{if(valid(token)){if(service!=null)service.reset();if(readingService!=null)readingService.reset();}});
     }
     public void whenStopped(Runnable callback) {
         if(closed)return;

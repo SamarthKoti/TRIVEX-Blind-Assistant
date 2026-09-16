@@ -12,7 +12,7 @@ public class CommandGuideTest {
         }
     }
     @Test public void readingCommandsAppearInVisualAndAudioGuide() {
-        for(String command:new String[]{"open reading mode","start reading","stop reading","take snapshot","click photo","stop reading mode"}) {
+        for(String command:new String[]{"open reading mode","start reading","stop reading","take snapshot","click photo","back to home"}) {
             assertTrue(CommandGuide.ENTRIES.stream().anyMatch(e -> e.command.equals(command)));
             assertTrue(CommandGuide.spoken().contains("Say "+command+"."));
         }

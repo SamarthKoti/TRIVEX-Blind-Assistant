@@ -119,8 +119,8 @@ public final class TextReaderActivity extends AppCompatActivity {
             @Override public void onProblem(String message) {
                 if (message != null) show(message);
             }
-            @Override public void onSpoken(String value) { /* Recognized text is shown separately. */ }
-            @Override public void onActivity(boolean speaking) { if(voice!=null)voice.setPaused(false); }
+            @Override public void onSpoken(String value) { if(voice!=null)voice.setOutputText(value); }
+            @Override public void onActivity(boolean speaking) { if(voice!=null){voice.setPaused(false);voice.setOutputSpeaking(speaking);} }
         });
         capture.setOnClickListener(v -> takeSnapshot());
         findViewById(R.id.readerStart).setOnClickListener(v -> startReading());
