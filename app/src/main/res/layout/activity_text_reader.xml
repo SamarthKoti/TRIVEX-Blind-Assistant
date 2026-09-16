@@ -13,6 +13,6 @@
         <TextView android:id="@+id/readerStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="18sp" android:layout_marginTop="12dp" android:accessibilityLiveRegion="polite" />
         <TextView android:id="@+id/readerText" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reader_empty" android:textSize="20sp" android:textIsSelectable="true" android:layout_marginTop="20dp" android:lineSpacingExtra="5dp" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/reader_instructions" android:textSize="14sp" android:layout_marginTop="20dp" />
-        <org.blindassist.app.ui.GlassButton android:id="@+id/readerBack" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:text="@string/back_to_objects" />
+        <org.blindassist.app.ui.GlassButton android:id="@+id/readerBack" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:text="@string/reader_back_home" />
     </LinearLayout>
 </ScrollView>

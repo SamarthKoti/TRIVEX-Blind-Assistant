@@ -20,6 +20,10 @@ public final class SpeechOutput implements AutoCloseable {
     private long sequence;
     private final ArrayDeque<String> readingParts=new ArrayDeque<>();
     private boolean reading;
+    private boolean resumable;
+    private final org.blindassist.core.ReadingPosition readingPosition=new org.blindassist.core.ReadingPosition();
+    private volatile String readingId;
+    private volatile int partStart,partEnd;
     private final Runnable nextReading=() -> playReadingPart();
     private final AppPreferences preferences;
     public SpeechOutput(Context context, Listener listener) {
@@ -51,9 +55,29 @@ public final class SpeechOutput implements AutoCloseable {
                     if (!closed && text != null) listener.onSpoken(text);
                 });
             }
-            @Override public void onDone(String id) { if (id != null) pending.remove(id); notifyIdle(); }
+            @Override public void onRangeStart(String id,int start,int end,int frame) {
+                if(id!=null && id.equals(readingId))readingPosition.advance(partStart+start);
+            }
+            @Override public void onDone(String id) {
+                if(id!=null && id.startsWith("reader-")) {
+                    main.post(() -> {
+                        if(!id.equals(readingId))return;
+                        readingPosition.advance(partEnd);readingId=null;pending.remove(id);
+                        if(readingPosition.complete()) { reading=false;listener.onActivity(false); }
+                        else if(reading)main.postDelayed(nextReading,100);
+                    });return;
+                }
+                if (id != null) pending.remove(id); notifyIdle();
+            }
             @Override public void onStop(String id, boolean interrupted) { if (id != null) pending.remove(id); notifyIdle(); }
             @Override @Deprecated public void onError(String id) {
+                if(id!=null && id.startsWith("reader-")) {
+                    main.post(() -> {
+                        if(!id.equals(readingId))return;
+                        readingId=null;reading=false;pending.remove(id);listener.onActivity(false);
+                        listener.onProblem("Reading interrupted. Say start reading to retry.");
+                    });return;
+                }
                 if (id != null) pending.remove(id); notifyIdle();
                 main.post(() -> { if (!closed) listener.onProblem("Speech stopped unexpectedly. Open speech settings."); });
             }
@@ -92,11 +116,45 @@ public final class SpeechOutput implements AutoCloseable {
     }
     private void playReadingPart() {
         if(closed || !reading)return;
+        if(resumable){playResumablePart();return;}
         if(readingParts.isEmpty()) { reading=false;return; }
         if(isSpeaking()) { main.postDelayed(nextReading,500);return; }
         String part=readingParts.removeFirst();
         if(!speak(part,AlertPriority.INFO,true)) { reading=false;readingParts.clear(); }
     }
+    /** Used only by Reading Mode; other narration retains its existing queue behavior. */
+    public boolean readResumableDocument(String text) {
+        if(closed || !ready)return false;
+        if(resumable && reading)return true;
+        if(!resumable)stop();
+        resumable=true;readingPosition.select(text);
+        if(readingPosition.complete())return false;
+        reading=true;playResumablePart();return reading;
+    }
+    private void playResumablePart() {
+        if(!reading || !resumable || closed || readingId!=null)return;
+        String document=readingPosition.text();partStart=readingPosition.position();
+        if(partStart>=document.length()){reading=false;return;}
+        int end=Math.min(document.length(),partStart+180);
+        int newline=document.indexOf('\n',partStart);
+        if(newline>=partStart && newline<end)end=newline+1;
+        else if(end<document.length()) {
+            int space=document.lastIndexOf(' ',end);if(space>partStart)end=space+1;
+            if(Character.isHighSurrogate(document.charAt(end-1)))end--;
+        }
+        partEnd=end;String value=document.substring(partStart,end);
+        if(value.trim().isEmpty()){readingPosition.advance(end);main.post(nextReading);return;}
+        String id="reader-"+(++sequence);readingId=id;pending.put(id,value);listener.onActivity(true);
+        if(engine.speak(value,TextToSpeech.QUEUE_FLUSH,null,id)==TextToSpeech.ERROR) {
+            pending.remove(id);readingId=null;reading=false;listener.onActivity(false);listener.onProblem("Speech could not start.");
+        }
+    }
+    public void pauseDocument() {
+        if(!resumable){stop();return;}
+        reading=false;readingId=null;main.removeCallbacks(nextReading);pending.clear();
+        if(engine!=null)engine.stop();listener.onActivity(false);
+    }
+    public int readingPosition() { return readingPosition.position(); }
     public void queueStatus(String text) {
         if(closed || !ready || text==null || text.isEmpty())return;
         String id="status-"+(++sequence);pending.put(id,text);listener.onActivity(true);
@@ -105,10 +163,10 @@ public final class SpeechOutput implements AutoCloseable {
     private void notifyIdle() { main.post(() -> {
         if(!closed && pending.isEmpty()) {
             listener.onActivity(false);
-            if(reading) { main.removeCallbacks(nextReading);if(readingParts.isEmpty())reading=false;else main.postDelayed(nextReading,2500); }
+            if(reading && !resumable) { main.removeCallbacks(nextReading);if(readingParts.isEmpty())reading=false;else main.postDelayed(nextReading,2500); }
         }
     }); }
-    public void stop() { reading=false;readingParts.clear();main.removeCallbacks(nextReading);pending.clear(); if (engine != null) engine.stop(); listener.onActivity(false); }
+    public void stop() { reading=false;readingId=null;resumable=false;readingPosition.clear();readingParts.clear();main.removeCallbacks(nextReading);pending.clear(); if (engine != null) engine.stop(); listener.onActivity(false); }
     @Override public void close() {
         closed = true; ready = false; stop();
         if (engine != null) { engine.shutdown(); engine = null; }

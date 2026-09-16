@@ -53,13 +53,12 @@ public final class OfflineTextReader implements AutoCloseable {
                     result=lastResult;
                 } else {
                 api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
-                api.setImage(upright); result=api.getUTF8Text();
+                api.setImage(upright); api.getUTF8Text(); result=orderedText();
                 if(request==cancellation.get() && (result==null || result.trim().isEmpty())) {
                     api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT);
-                    result=api.getUTF8Text();
+                    api.getUTF8Text(); result=orderedText();
                 }
                 if(request==cancellation.get()) {
-                    result=orderedText();
                     if(lastImage!=null)lastImage.recycle();
                     lastImage=upright.copy(Bitmap.Config.ARGB_8888,false);lastResult=result;
                 }
@@ -75,14 +74,22 @@ public final class OfflineTextReader implements AutoCloseable {
         ResultIterator iterator=api.getResultIterator();
         if(iterator==null)return "";
         java.util.List<ReadingText.Line> lines=new java.util.ArrayList<>();
-        final int level=TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE;
+        final int lineLevel=TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE;
+        final int wordLevel=TessBaseAPI.PageIteratorLevel.RIL_WORD;
+        java.util.List<ReadingText.Word> words=new java.util.ArrayList<>();
+        int[] lineBox=null;float confidence=0;
         try {
             iterator.begin();
             do {
-                int[] box=iterator.getBoundingBox(level);
-                if(box!=null && box.length>=4)lines.add(new ReadingText.Line(
-                    iterator.getUTF8Text(level),iterator.confidence(level),box[0],box[1],box[3]));
-            } while(iterator.next(level));
+                if(iterator.isAtBeginningOf(lineLevel) || lineBox==null) {
+                    if(lineBox!=null)lines.add(new ReadingText.Line(ReadingText.words(words),confidence,lineBox[0],lineBox[1],lineBox[3]));
+                    words.clear();lineBox=iterator.getBoundingBox(lineLevel);confidence=iterator.confidence(lineLevel);
+                }
+                int[] box=iterator.getBoundingBox(wordLevel);
+                String word=iterator.getUTF8Text(wordLevel);
+                if(box!=null && word!=null)words.add(new ReadingText.Word(word,box[0]));
+            } while(iterator.next(wordLevel));
+            if(lineBox!=null)lines.add(new ReadingText.Line(ReadingText.words(words),confidence,lineBox[0],lineBox[1],lineBox[3]));
         } finally { iterator.delete(); }
         return ReadingText.ordered(lines);
     }

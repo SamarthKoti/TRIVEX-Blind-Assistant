@@ -40,6 +40,7 @@ public final class TextReaderActivity extends AppCompatActivity {
     private Source source=Source.LIVE_VIDEO;
     private boolean snapshotRequested, readWhenReady;
     private String detectedText="";
+    private final ReadingStability stability=new ReadingStability();
     private android.widget.ImageView snapshotImage;
     private Bitmap frozenImage;
     private final Runnable autoScan=new Runnable() {
@@ -96,8 +97,11 @@ public final class TextReaderActivity extends AppCompatActivity {
             @Override public void onCommand(String command) {
                 AssistantCommand parsed=AssistantCommand.parse(command);
                 if(speech.isSpeaking() && parsed.kind!=AssistantCommand.Kind.STOP_READING
-                    && parsed.kind!=AssistantCommand.Kind.SNAPSHOT && parsed.kind!=AssistantCommand.Kind.START_READING)return;
-                if(parsed.kind==AssistantCommand.Kind.STOP_READING || parsed.kind==AssistantCommand.Kind.CANCEL) {
+                    && parsed.kind!=AssistantCommand.Kind.BACK_HOME && parsed.kind!=AssistantCommand.Kind.SNAPSHOT && parsed.kind!=AssistantCommand.Kind.START_READING)return;
+                if(parsed.kind==AssistantCommand.Kind.STOP_READING_MODE)return;
+                if(parsed.kind==AssistantCommand.Kind.BACK_HOME) {
+                    backToHome();
+                } else if(parsed.kind==AssistantCommand.Kind.STOP_READING || parsed.kind==AssistantCommand.Kind.CANCEL) {
                     stopReading();
                 } else if(parsed.kind==AssistantCommand.Kind.START_READING) {
                     startReading();
@@ -110,6 +114,7 @@ public final class TextReaderActivity extends AppCompatActivity {
                 }
             }
         });
+        voice.setReadingControls(true);
         speech = new SpeechOutput(this, new SpeechOutput.Listener() {
             @Override public void onProblem(String message) {
                 if (message != null) show(message);
@@ -120,7 +125,7 @@ public final class TextReaderActivity extends AppCompatActivity {
         capture.setOnClickListener(v -> takeSnapshot());
         findViewById(R.id.readerStart).setOnClickListener(v -> startReading());
         findViewById(R.id.readerStop).setOnClickListener(v -> stopReading());
-        findViewById(R.id.readerBack).setOnClickListener(v -> leaveReader(null));
+        findViewById(R.id.readerBack).setOnClickListener(v -> backToHome());
     }
 
     @Override protected void onStart() {
@@ -133,30 +138,38 @@ public final class TextReaderActivity extends AppCompatActivity {
             && ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)voice.setActive(true);
         if(!autoReading)show("Reading stopped. Say open reading mode to resume.");
     }
+    private void backToHome() { leaveReader(null); }
     private void leaveReader(String command) {
-        stopReading();autoReading=false;main.removeCallbacks(autoScan);recognizer.cancel();voice.setActive(false);
+        stopReading();speech.stop();autoReading=false;generation++;binding=false;
+        detectedText="";stability.clear();snapshotRequested=false;
+        main.removeCallbacks(autoScan);recognizer.cancel();voice.setActive(false);
+        if(provider!=null) {
+            if(imageCapture!=null)provider.unbind(imageCapture);
+            if(boundPreview!=null)provider.unbind(boundPreview);
+        }
+        imageCapture=null;boundPreview=null;
         voice.whenStopped(() -> recognizer.whenIdle(() -> {
             if(!destroyed) { if(command!=null)setResult(RESULT_OK,new Intent().putExtra("command",command));finish(); }
         }));
     }
     private void stopReading() {
         readWhenReady=false;
-        speech.stop();
-        show("Reading stopped.");
+        speech.pauseDocument();
+        show("Reading paused. Say start reading to resume.");
     }
     private void startReading() {
         if(speech.isReading())return;
-        if(detectedText.isEmpty() || snapshotRequested) {
+        if((detectedText.isEmpty() && speech.readingPosition()==0) || snapshotRequested) {
             readWhenReady=true;
             show("Waiting for readable text.");
         } else {
             readWhenReady=false;
-            speech.readDocument(detectedText,detectedText.length());
+            speech.readResumableDocument(detectedText);
         }
     }
     private void takeSnapshot() {
         if(imageCapture==null || snapshotRequested)return;
-        stopReading();
+        stopReading();speech.stop();
         snapshotRequested=true;capture.setEnabled(false);
         main.removeCallbacks(autoScan);
         // Let the single in-flight capture finish; its live result is ignored.
@@ -239,11 +252,11 @@ public final class TextReaderActivity extends AppCompatActivity {
                                 if(snapshot || !snapshotRequested) {
                                     if(snapshot)snapshotRequested=false;
                                     if (error==null) {
-                                        detectedText=recognized;
-                                        text.setText(recognized.isEmpty() ? "No readable text found" : recognized);
+                                        detectedText=snapshot ? recognized : stability.accept(recognized);
+                                        text.setText(detectedText.isEmpty() ? "Hold steady for readable text" : detectedText);
                                         show(source==Source.SNAPSHOT ? "Snapshot ready. Say start reading." : "Live text. Say start reading.");
-                                        if(readWhenReady && !recognized.isEmpty()) {
-                                            readWhenReady=false; speech.readDocument(recognized,recognized.length());
+                                        if(readWhenReady && !detectedText.isEmpty()) {
+                                            readWhenReady=false; speech.readResumableDocument(detectedText);
                                         }
                                     } else show("Reading failed. Try clearer text.");
                                 }
@@ -270,7 +283,7 @@ public final class TextReaderActivity extends AppCompatActivity {
     }
     private void show(String message) { if (!destroyed && status != null) status.setText(message); }
     @Override protected void onStop() {
-        readWhenReady=false; snapshotRequested=false; active = false; binding=false; generation++; speech.stop();recognizer.cancel(); main.removeCallbacksAndMessages(null);
+        readWhenReady=false; snapshotRequested=false; stability.clear(); if(source==Source.LIVE_VIDEO)detectedText=""; active = false; binding=false; generation++; speech.pauseDocument();recognizer.cancel(); main.removeCallbacksAndMessages(null);
         if(voice!=null)voice.setActive(false);
         capture.setEnabled(false);
         if(provider!=null) { if(imageCapture!=null)provider.unbind(imageCapture);if(boundPreview!=null)provider.unbind(boundPreview); }

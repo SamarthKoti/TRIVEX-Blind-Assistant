@@ -11,6 +11,12 @@ public class CommandGuideTest {
             assertTrue(CommandGuide.spoken().contains(entry.purpose));
         }
     }
+    @Test public void readingCommandsAppearInVisualAndAudioGuide() {
+        for(String command:new String[]{"open reading mode","start reading","stop reading","take snapshot","click photo","stop reading mode"}) {
+            assertTrue(CommandGuide.ENTRIES.stream().anyMatch(e -> e.command.equals(command)));
+            assertTrue(CommandGuide.spoken().contains("Say "+command+"."));
+        }
+    }
     @Test public void guideCommandIsExact() {
         assertEquals(AssistantCommand.Kind.GUIDE,AssistantCommand.parse(" HOW TO USE ").kind);
         assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("do not how to use").kind);

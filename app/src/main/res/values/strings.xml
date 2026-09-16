@@ -37,7 +37,8 @@
     <string name="hide_details">Hide performance details</string>
     <string name="awareness_note">Additional environmental awareness. Walking routes and distances are not assessed.</string>
     <string name="camera_activation_lines">Double tap\nor say\n“open camera”</string>
+    <string name="reader_back_home">Back to Home</string>
     <string name="reader_start">Start Reading</string>
     <string name="reader_snapshot">Take snapshot</string>
-    <string name="reader_instructions">Instructions:\n“open reading mode” → opens silently\n“start reading” → reads displayed text\n“stop reading” → stops speech\n“take snapshot” or “click photo” → freezes a photo for reading</string>
+    <string name="reader_instructions">Instructions:\n“open reading mode” → opens silently\n“start reading” → reads displayed text\n“stop reading” → pauses speech; start reading resumes\n“take snapshot” or “click photo” → freezes a photo for reading\n“back to home” → closes the reader</string>
 </resources>

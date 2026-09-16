@@ -9,6 +9,7 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId 'org.blindassist.app'
+        testInstrumentationRunner 'org.blindassist.app.ReadingModeChecks'
         minSdk 26
         targetSdk 36
         versionCode 8

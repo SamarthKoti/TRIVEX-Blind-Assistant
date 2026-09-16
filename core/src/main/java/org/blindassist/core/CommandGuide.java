@@ -12,7 +12,11 @@ public final class CommandGuide {
         List<Entry> list=new ArrayList<>();
         add(list,"Start object detection.","open camera","start camera");
         add(list,"Stop object detection.","pause camera","close camera","stop detection");
-        add(list,"Open text reading mode.","open reading mode","start reading mode","reading mode");
+        add(list,"Open the reader.","open reading mode","start reading mode","reading mode");
+        add(list,"Hear the detected text.","start reading");
+        add(list,"Stop the reading and keep the reader open.","stop reading");
+        add(list,"Capture a still image for stable reading.","take snapshot","click photo");
+        add(list,"Close the reader and return to object detection.","stop reading mode");
         add(list,"Open Settings.","open settings");
         add(list,"Open SOS controls.","open s o s");
         add(list,"Hear your current location.","location","current location");

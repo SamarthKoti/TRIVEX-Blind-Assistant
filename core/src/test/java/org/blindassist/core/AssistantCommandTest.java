@@ -15,6 +15,15 @@ public class AssistantCommandTest {
         assertEquals(AssistantCommand.Kind.SNAPSHOT,AssistantCommand.parse("click photo").kind);
         assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("do not take snapshot").kind);
     }
+    @Test public void stopReaderDiffersFromStopSpeech() {
+        assertEquals(AssistantCommand.Kind.STOP_READING_MODE,AssistantCommand.parse("stop reading mode").kind);
+        assertEquals(AssistantCommand.Kind.STOP_READING,AssistantCommand.parse("stop reading").kind);
+        assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("do not stop reading mode").kind);
+    }
+    @Test public void backHomeCommand() {
+        assertEquals(AssistantCommand.Kind.BACK_HOME,AssistantCommand.parse("back to home").kind);
+        assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("do not back to home").kind);
+    }
     @Test public void modes() { assertEquals(AssistantCommand.Kind.READING,AssistantCommand.parse("open reading mode").kind); }
     @Test public void offlineKannadaAlias() { assertEquals("kn",AssistantCommand.parse("change the language to three").value);assertEquals("kn",AssistantCommand.parse("change language to canada").value); }
     @Test public void languages() { assertEquals("kn",AssistantCommand.parse("change the language to Kannada").value); assertEquals("te",AssistantCommand.parse("change language to telgu").value); }
