@@ -30,6 +30,9 @@ public final class LocationPanel implements AutoCloseable {
     private LocationManager manager;
     private LocationListener listener;
     private boolean saveCurrent,permissionPending;
+    private boolean loading;
+    private long generation;
+    private final java.util.List<CancellationSignal> signals=new java.util.ArrayList<>();
     public LocationPanel(AppCompatActivity activity,AppPreferences preferences,Consumer<String> speak) {
         this.activity=activity;this.preferences=preferences;this.speak=speak;
         resolver=new LocationAddressResolver(activity);
@@ -38,7 +41,8 @@ public final class LocationPanel implements AutoCloseable {
         map=content.findViewById(R.id.locationMap);status=content.findViewById(R.id.currentLocation);home=content.findViewById(R.id.savedHomeLocation);
         dialog=new Dialog(activity);dialog.setContentView(content);
         if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dialog.setOnDismissListener(d -> cancel());
+        // Android posts dismissal callbacks; an older dismissal must not cancel a reopened panel.
+        dialog.setOnDismissListener(d -> { if(!dialog.isShowing())cancel(); });
         content.findViewById(R.id.fetchCurrentLocation).setOnClickListener(v -> open(false));
         content.findViewById(R.id.locationClose).setOnClickListener(v -> dismiss());
         content.findViewById(R.id.setHomeLocation).setOnClickListener(v -> {
@@ -52,26 +56,36 @@ public final class LocationPanel implements AutoCloseable {
         });
     }
     private boolean granted() { return ContextCompat.checkSelfPermission(activity,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(activity,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED; }
+    public void openScreen() { cancel();show(); }
     public void open(boolean saveCurrent) {
+        cancel();
         this.saveCurrent=saveCurrent;show();
 
         if(granted())fetch();
         else if(!permissionPending) { permissionPending=true;permissions.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION}); }
     }
     @SuppressWarnings("MissingPermission") private void fetch() {
-        cancel();announce("Finding your current location.");
+        stopRequest();loading=true;final long token=generation;
+        final boolean settingHome=saveCurrent;
+        map.selectHome(null);
+        announce("Finding your current location.");
         manager=(LocationManager)activity.getSystemService(Context.LOCATION_SERVICE);
-        if(manager==null) { announce("Location service unavailable.");return; }
+        if(manager==null) { fail("Location service unavailable.");return; }
+        if(!granted()) { fail("Location permission was not granted. Allow location in Android App Settings.");return; }
+        main.postDelayed(() -> { if(token==generation)fail("Unable to get your current location. Please check location services and try again."); },25000);
         listener=new LocationListener() {
             @Override public void onLocationChanged(Location location) {
-                if(listener!=this || !dialog.isShowing())return;
+                if(token!=generation || listener!=this || !dialog.isShowing() || location==null)return;
                 long age=SystemClock.elapsedRealtimeNanos()-location.getElapsedRealtimeNanos();
-                if(age<0 || age>30_000_000_000L || !location.hasAccuracy() || !Float.isFinite(location.getAccuracy()))return;
-                cancel();map.current(location.getLatitude(),location.getLongitude());
+                if(!org.blindassist.core.LocationFix.valid(age,location.getLatitude(),location.getLongitude(),location.hasAccuracy(),location.getAccuracy()))return;
+                stopGps();main.removeCallbacksAndMessages(null);
+                map.current(location.getLatitude(),location.getLongitude());
                 final double latitude=location.getLatitude(),longitude=location.getLongitude();
-                final boolean settingHome=saveCurrent;saveCurrent=false;
+                saveCurrent=false;
                 status.setText("Resolving current address…");
                 resolver.resolve(latitude,longitude,fields -> {
+                    if(token!=generation || !dialog.isShowing())return;
+                    loading=false;
                     String details=LocationAddress.details(latitude,longitude,fields);
                     status.setText("Your current location is "+details);
                     if(settingHome)saveResolved(latitude,longitude,fields);
@@ -79,15 +93,28 @@ public final class LocationPanel implements AutoCloseable {
                 });
             }
             @Override public void onProviderEnabled(String provider) {}
-            @Override public void onProviderDisabled(String provider) {}
+            @Override public void onProviderDisabled(String provider) {
+                if(token==generation && manager.getProviders(true).stream().noneMatch(p -> p.equals("fused") || p.equals(LocationManager.GPS_PROVIDER) || p.equals(LocationManager.NETWORK_PROVIDER)))
+                    fail("Turn on phone location services and say current location again.");
+            }
             @Override public void onStatusChanged(String provider,int state,Bundle extras) {}
         };
         try {
-            boolean requested=false;
-            for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER})if(manager.isProviderEnabled(provider)) { manager.requestLocationUpdates(provider,1000,0,listener,Looper.getMainLooper());requested=true; }
-            if(!requested) { cancel();announce("Turn on phone location services and open Location again.");return; }
-            main.postDelayed(() -> { cancel();announce("Could not obtain a fresh location. Open Location to retry."); },30000);
-        } catch(SecurityException|IllegalArgumentException error) { cancel();announce("Location unavailable. Check location permission and try again."); }
+            boolean requested=false,available=false;
+            for(String provider:new String[]{"fused",LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}) {
+                if(!manager.getAllProviders().contains(provider) || !manager.isProviderEnabled(provider))continue;
+                available=true;
+                try {
+                    final LocationListener target=listener;
+                    manager.requestLocationUpdates(provider,0,0,target,Looper.getMainLooper());requested=true;
+                    if(Build.VERSION.SDK_INT>=30) {
+                        CancellationSignal signal=new CancellationSignal();signals.add(signal);
+                        manager.getCurrentLocation(provider,signal,ContextCompat.getMainExecutor(activity),target::onLocationChanged);
+                    }
+                } catch(SecurityException|IllegalArgumentException ignored) { /* Coarse permission may still allow another provider. */ }
+            }
+            if(!requested)fail(available ? "Unable to request location. Check location permission and services." : "Turn on phone location services and say current location again.");
+        } catch(SecurityException error) { fail("Location unavailable. Check location permission and try again."); }
     }
     private void show() {
         showHome();dialog.show();
@@ -116,7 +143,18 @@ public final class LocationPanel implements AutoCloseable {
         else speak.accept(home.getText().toString());
     }
     private void announce(String message) { status.setText(message);speak.accept(message); }
-    public void cancel() { resolver.cancel();main.removeCallbacksAndMessages(null);if(manager!=null && listener!=null)manager.removeUpdates(listener);listener=null; }
+    private void stopGps() {
+        for(CancellationSignal signal:signals)signal.cancel();signals.clear();
+        if(manager!=null && listener!=null)try{manager.removeUpdates(listener);}catch(SecurityException ignored){}
+        listener=null;
+    }
+    private void stopRequest() { generation++;resolver.cancel();main.removeCallbacksAndMessages(null);stopGps(); }
+    private void fail(String message) { stopRequest();loading=false;saveCurrent=false;announce(message); }
+    public void cancel() {
+        stopRequest();
+        if(loading)status.setText("Location request stopped. Say current location to retry.");
+        loading=false;
+    }
     public void dismiss() { dialog.dismiss(); }
     @Override public void close() { cancel();dialog.dismiss();resolver.close();map.close(); }
 }

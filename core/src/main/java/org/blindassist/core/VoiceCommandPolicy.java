@@ -6,7 +6,7 @@ public final class VoiceCommandPolicy {
     public static boolean fast(AssistantCommand.Kind kind) {
         switch(kind) {
             case CAMERA: case PAUSE: case READING: case SETTINGS: case SOS:
-            case SHOW_LOCATION: case HOME_ADDRESS: case GUIDE: case CANCEL:
+            case OPEN_LOCATION: case SHOW_LOCATION: case HOME_ADDRESS: case GUIDE: case CANCEL:
             case MUTE: case UNMUTE: case DESCRIBE: case BACK_HOME:
             case START_READING: case STOP_READING: case SNAPSHOT:return true;
             default:return false;

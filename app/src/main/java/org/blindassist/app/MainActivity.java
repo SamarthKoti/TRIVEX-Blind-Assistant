@@ -179,7 +179,7 @@ public final class MainActivity extends AppCompatActivity {
         createSpeech();
         setupSettings();
         findViewById(R.id.guideButton).setOnClickListener(v -> openGuide());
-        locationFeature=new LocationPanel(this,options,message -> speech.queueStatus(message));
+        locationFeature=new LocationPanel(this,options,message -> { speech.stop();speech.speak(message,AlertPriority.INFO,true); });
         findViewById(R.id.locationButton).setOnClickListener(v -> openLocation(false));
         voice = new OfflineVoiceActivator(this,new OfflineVoiceActivator.Listener() {
             @Override public void onState(String message) { if (!destroyed) voiceStatus.setText(message); }
@@ -305,7 +305,8 @@ public final class MainActivity extends AppCompatActivity {
         }
         showPanel(guideDialog);
     }
-    private void openLocation(boolean saveHome) { if(startupPermissionsInFlight)return;dismissPanels();stopCamera();locationFeature.open(saveHome); }
+    private void prepareLocation() { if(guideDialog!=null)guideDialog.dismiss();settingsDialog.dismiss();sosDialog.dismiss();stopCamera(); }
+    private void openLocation(boolean saveHome) { if(startupPermissionsInFlight)return;prepareLocation();locationFeature.open(saveHome); }
     private void openReading() {
         dismissPanels(); stopCamera();
         // Release the microphone before another Activity acquires it.
@@ -328,8 +329,9 @@ public final class MainActivity extends AppCompatActivity {
             case READING: openReading();break;
             case SETTINGS: showPanel(settingsDialog);break;
             case SOS: showPanel(sosDialog);break;
+            case OPEN_LOCATION: prepareLocation();locationFeature.openScreen();break;
             case SHOW_LOCATION: openLocation(false);break;
-            case HOME_ADDRESS: dismissPanels();stopCamera();locationFeature.readHome();break;
+            case HOME_ADDRESS: prepareLocation();locationFeature.readHome();break;
             case SET_HOME_LOCATION: openLocation(true);break;
             case EMERGENCY: showPanel(sosDialog);requestEmergency();break;
             case CALL: showPanel(sosDialog);requestSos(false);break;

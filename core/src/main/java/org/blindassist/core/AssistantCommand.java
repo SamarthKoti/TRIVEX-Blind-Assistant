@@ -3,7 +3,7 @@ import java.util.*;
 
 /** Exact grammar; English control phrases are independent of spoken output language. */
 public final class AssistantCommand {
-    public enum Kind { NONE, GUIDE, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
+    public enum Kind { NONE, GUIDE, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, OPEN_LOCATION, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
     public final Kind kind;
     public final String value;
     private AssistantCommand(Kind kind,String value) { this.kind=kind; this.value=value; }
@@ -24,6 +24,7 @@ public final class AssistantCommand {
             case "open settings": return of(Kind.SETTINGS);
             case "open sos": case "open s o s": return of(Kind.SOS);
             case "my home address": return of(Kind.HOME_ADDRESS);
+            case "open location": return of(Kind.OPEN_LOCATION);
             case "current location": case "location": return of(Kind.SHOW_LOCATION);
             case "set home location": return of(Kind.SET_HOME_LOCATION);
             case "emergency": return of(Kind.EMERGENCY);
