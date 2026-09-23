@@ -81,6 +81,6 @@ The previous Kotlin implementation is archived at `work/kotlin-baseline.zip`; it
 
 ## Scope and licensing
 
-This milestone is an awareness prototype. It does not estimate safe walking paths, distances or road-crossing decisions. Model/device accuracy and sustained battery/heat performance remain to be measured in supervised tests before everyday reliance.
+This milestone is an awareness prototype. It does not estimate safe walking paths, distances or road-crossing decisions. Model/device accuracy and sustained battery/heat performance remain to be measured in supervised tests Before everyday reliance.
 
 The project follows the AGPL-3.0 open-source path for Ultralytics. There is no per-detection fee or subscription in this design. Distribute the corresponding source and license notices with builds. See `LICENSE.md`, `licenses/AGPL-3.0.txt` and `THIRD_PARTY_NOTICES.md`.
