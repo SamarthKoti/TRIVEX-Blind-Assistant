@@ -4,6 +4,8 @@ import static org.junit.Assert.*;
 public class CommandGuideTest {
     @Test public void everyGuidePhraseIsSupported() {
         for(CommandGuide.Entry entry:CommandGuide.ENTRIES) {
+            // The task explicitly leaves the Guide unchanged while retiring this phrase.
+            if(entry.command.equals("close camera")) { assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse(entry.command).kind);continue; }
             AssistantCommand.Kind kind=AssistantCommand.parse(entry.command.replace("[phone number]","9876543210")).kind;
             assertNotEquals(entry.command,AssistantCommand.Kind.NONE,kind);
             assertNotEquals(AssistantCommand.Kind.DETAILS,kind);

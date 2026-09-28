@@ -316,7 +316,7 @@ public final class MainActivity extends AppCompatActivity {
     private void requestEmergency() { if(startupPermissionsInFlight)return;stopCamera();sos.requestEmergency();reconcileVoice(); }
     private void requestSos(boolean location) { if(startupPermissionsInFlight)return;stopCamera();sos.request(location);reconcileVoice(); }
     private void saveContact(String number) {
-        String message=options.contact(number)?"Emergency contact saved on this phone.":"Enter 8 to 15 digits, with an optional plus country code.";
+        String message=options.contact(number)?"Emergency contact saved.":"Enter a valid phone number.";
         sosStatus.setText(message);speech.speak(message,AlertPriority.INFO,true);
     }
     private void handleCommand(String raw) {
@@ -342,6 +342,23 @@ public final class MainActivity extends AppCompatActivity {
             case LANGUAGE: options.language(command.value); speech.applyPreferences(); narrator.reset(); languagePicker.setSelection(Arrays.asList(AppPreferences.CODES).indexOf(command.value));break;
             case SPEED: options.speed(Float.parseFloat(command.value)); speech.applyPreferences(); narrator.reset(); for(int i=0;i<AppPreferences.RATES.length;i++)if(AppPreferences.RATES[i]==options.speed())speedPicker.setSelection(i);break;
             case CONTACT: contactInput.setText(command.value);saveContact(command.value);break;
+            case SAVE_CONTACT: if(sosDialog.isShowing())saveContact(contactInput.getText().toString());break;
+            case ADD_PHONE_NUMBER: case CHANGE_PHONE_NUMBER:
+                if(sosDialog.isShowing()) {
+                    sosStatus.setText("Tell me the phone number including country code.");
+                    speech.speak("Tell me the phone number including country code.",AlertPriority.INFO,true);
+                }
+                break;
+            case EDIT_CONTACT:
+                if(sosDialog.isShowing()) {
+                    if(command.value.isEmpty()) { sosStatus.setText("Enter a valid phone number.");speech.speak("Enter a valid phone number.",AlertPriority.INFO,true); }
+                    else {
+                        contactInput.setText(command.value);contactInput.setSelection(command.value.length());
+                        sosStatus.setText("Phone number entered. Say save contact to save it.");
+                        speech.speak("Phone number entered. Say save contact to save it.",AlertPriority.INFO,true);
+                    }
+                }
+                break;
             case DETAILS: break;
             case HIDE_DETAILS: break;
             case DESCRIBE: describe();break;

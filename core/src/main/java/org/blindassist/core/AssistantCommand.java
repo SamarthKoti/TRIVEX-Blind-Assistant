@@ -3,7 +3,7 @@ import java.util.*;
 
 /** Exact grammar; English control phrases are independent of spoken output language. */
 public final class AssistantCommand {
-    public enum Kind { NONE, GUIDE, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, OPEN_LOCATION, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
+    public enum Kind { NONE, GUIDE, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, OPEN_LOCATION, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, CONTACT, EDIT_CONTACT, ADD_PHONE_NUMBER, CHANGE_PHONE_NUMBER, SAVE_CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
     public final Kind kind;
     public final String value;
     private AssistantCommand(Kind kind,String value) { this.kind=kind; this.value=value; }
@@ -14,7 +14,10 @@ public final class AssistantCommand {
         switch(s) {
             case "how to use": return of(Kind.GUIDE);
             case "open object detection mode": case "open camera": case "start camera": return of(Kind.CAMERA);
-            case "pause camera": case "close camera": case "stop detection": return of(Kind.PAUSE);
+            case "pause camera": case "close": case "stop detection": return of(Kind.PAUSE);
+            case "save contact": return of(Kind.SAVE_CONTACT);
+            case "add phone number": return of(Kind.ADD_PHONE_NUMBER);
+            case "change phone number": return of(Kind.CHANGE_PHONE_NUMBER);
             case "start reading": return of(Kind.START_READING);
             case "take snapshot": case "click photo": return of(Kind.SNAPSHOT);
             case "back to home": return of(Kind.BACK_HOME);
@@ -45,24 +48,31 @@ public final class AssistantCommand {
             for(int i=0;i<names.length;i++) if(name.equals(names[i])) return new AssistantCommand(Kind.LANGUAGE,codes[i]);
         }
         if(s.startsWith("fix to")) {
-            String speed=s.substring(6).trim().replace("times","").replace("x","").trim();
+            String speed=s.substring(6).trim().replaceFirst("\\s*(?:times|x|ex)$","").trim();
             Map<String,String> words=new HashMap<>();
             words.put("one","1.0"); words.put("one point five","1.5"); words.put("two","2.0"); words.put("zero point seven five","0.75"); words.put("one point two five","1.25");
             speed=words.getOrDefault(speed,speed);
             try { float rate=Float.parseFloat(speed); if(isRate(rate)) return new AssistantCommand(Kind.SPEED,Float.toString(rate)); }
             catch(NumberFormatException ignored) { }
         }
+        for(String prefix:new String[]{"add phone number","change phone number"}) {
+            if(s.equals(prefix) || s.startsWith(prefix+" "))
+                return new AssistantCommand(Kind.EDIT_CONTACT,normalizeSpokenPhone(s.substring(prefix.length()).trim()));
+        }
         if(s.startsWith("set emergency number ")) {
-            String number=s.substring(21);
-            String[] names={"zero","one","two","three","four","five","six","seven","eight","nine"};
-            for(int i=0;i<names.length;i++) number=number.replaceAll("\\b"+names[i]+"\\b",Integer.toString(i));
-            number=number.replace("plus","+");
-            number=normalizePhone(number);
+            String number=normalizeSpokenPhone(s.substring(21));
             if(!number.isEmpty()) return new AssistantCommand(Kind.CONTACT,number);
         }
         return of(Kind.NONE);
     }
     public static boolean isRate(float value) { return value==.75f || value==1f || value==1.25f || value==1.5f || value==2f; }
+    public static String normalizeSpokenPhone(String raw) {
+        if(raw==null)return "";
+        String number=raw.toLowerCase(Locale.ROOT).trim();
+        String[] names={"zero","one","two","three","four","five","six","seven","eight","nine"};
+        for(int i=0;i<names.length;i++)number=number.replaceAll("\\b"+names[i]+"\\b",Integer.toString(i));
+        return normalizePhone(number.replaceAll("\\bplus\\b","+").replaceAll("\\s+"," "));
+    }
     public static String normalizePhone(String raw) {
         if(raw==null) return "";
         String result=raw.replaceAll("[ ()-]","");

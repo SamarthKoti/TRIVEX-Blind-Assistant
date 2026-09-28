@@ -39,6 +39,8 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     private volatile long outputHoldUntil;
     private String partialCandidate="";
     private long partialSince;
+    private final org.blindassist.core.PhoneDictation phoneDictation=new org.blindassist.core.PhoneDictation();
+    private Runnable phoneFinish;
     public void setRealtimeControls(boolean enabled) { realtimeControls=enabled; }
     public void setOutputSpeaking(boolean speaking) { outputSpeaking=speaking;if(!speaking)outputHoldUntil=android.os.SystemClock.elapsedRealtime()+800; }
     public void setOutputText(String text) { outputText=text==null?"":text; }
@@ -52,6 +54,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     public void setActive(boolean active) {
         if (closed || active == requested) return;
         requested = active;
+        phoneDictation.clear();if(phoneFinish!=null)main.removeCallbacks(phoneFinish);
         final long token = generation.incrementAndGet();
         if (active) listener.onState("Preparing offline voice activation");
         worker.execute(() -> {
@@ -64,9 +67,12 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                     throw new SecurityException("Microphone permission missing");
                 org.json.JSONArray grammar=new org.json.JSONArray();
                 grammar.put("open location");
-                for(String phrase:new String[]{"back to home","start reading","take snapshot","click photo","stop reading","open object detection mode","how to use","open camera","start camera","pause camera","close camera","stop detection","open reading mode","start reading mode","reading mode","open settings","open s o s","s o s call","s o s location","location","current location","my home address","set home location","emergency","emergency call","emergency location","cancel","cancel s o s","stop speaking","auto on","auto off","mute automatic alerts","mute alerts","enable automatic alerts","unmute alerts","describe surroundings","disable voice activation","set emergency number","plus","zero","one","two","three","four","five","six","seven","eight","nine","[unk]"})grammar.put(phrase);
+                grammar.put("save contact");grammar.put("add phone number");grammar.put("change phone number");grammar.put("oh");
+                for(String phrase:new String[]{"back to home","start reading","take snapshot","click photo","stop reading","open object detection mode","how to use","open camera","start camera","pause camera","close","stop detection","open reading mode","start reading mode","reading mode","open settings","open s o s","s o s call","s o s location","location","current location","my home address","set home location","emergency","emergency call","emergency location","cancel","cancel s o s","stop speaking","auto on","auto off","mute automatic alerts","mute alerts","enable automatic alerts","unmute alerts","describe surroundings","disable voice activation","set emergency number","plus","zero","one","two","three","four","five","six","seven","eight","nine","[unk]"})grammar.put(phrase);
                 for(String language:new String[]{"english","hindi","kannada","canada","marathi","telugu","telgu","three"}) { grammar.put("change the language to "+language);grammar.put("change language to "+language); }
-                for(String speed:new String[]{"zero point seven five","one","one point two five","one point five","two"}) { grammar.put("fix to "+speed);grammar.put("fix to "+speed+" times"); }
+                for(String speed:new String[]{"zero point seven five","one","one point two five","one point five","two"}) {
+                    for(String suffix:new String[]{""," times"," x"," ex"})grammar.put("fix to "+speed+suffix);
+                }
                 recognizer = new Recognizer(model,16000f,grammar.toString());
                 recognizer.setWords(true);
                 if(readingControls || realtimeControls)readingService=new ReadingVoiceStream(context,recognizer);
@@ -82,7 +88,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                             main.post(() -> {
                                 if(!valid(token) || paused)return;
                                 AssistantCommand parsed=AssistantCommand.parse(command);
-                                if(!VoiceCommandPolicy.fast(parsed.kind) || !VoiceCommandPolicy.available(parsed.kind,readingControls)) {partialCandidate="";return;}
+                                if(command.equals("close") || !VoiceCommandPolicy.fast(parsed.kind) || !VoiceCommandPolicy.available(parsed.kind,readingControls)) {partialCandidate="";return;}
                                 long now=android.os.SystemClock.elapsedRealtime();
                                 if(!command.equals(partialCandidate)){partialCandidate=command;partialSince=now;}
                                 boolean immediate=!interrupt.isEmpty() || parsed.kind==AssistantCommand.Kind.CANCEL;
@@ -104,6 +110,35 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                             if(words!=null&&words.length()>0)average/=words.length();
                             String command=parsed.optString("text").trim();
                             AssistantCommand.Kind kind=AssistantCommand.parse(command).kind;
+                            // Vosk can endpoint after the prefix/country code. Keep digit-only continuations.
+                            if(!readingControls) {
+                                final boolean accepted=VoiceCommandPolicy.confidence(kind,minimum,average);
+                                final double wordMinimum=minimum,wordAverage=average;
+                                main.post(()->{
+                                    if(!valid(token)||paused)return;
+                                    boolean phoneResult=phoneDictation.active() && wordAverage>=.50;
+                                    if(!phoneResult && !(wordMinimum>=.50 && wordAverage>=.70)) {
+                                        if(accepted)deliver(command,token,false);
+                                        return;
+                                    }
+                                    if(VoiceCommandPolicy.echo(command,outputText,outputSpeaking || android.os.SystemClock.elapsedRealtime()<outputHoldUntil))return;
+                                    if(phoneDictation.accept(command,android.os.SystemClock.elapsedRealtime())) {
+                                        if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Phone input segment accepted; valid="+!AssistantCommand.parse(phoneDictation.command()).value.isEmpty());
+                                        if(phoneFinish!=null)main.removeCallbacks(phoneFinish);
+                                        if(kind==AssistantCommand.Kind.ADD_PHONE_NUMBER || kind==AssistantCommand.Kind.CHANGE_PHONE_NUMBER)
+                                            deliver(command,token,false);
+                                        phoneFinish=()->{
+                                            String edit=phoneDictation.command();phoneDictation.clear();
+                                            AssistantCommand.Kind editKind=AssistantCommand.parse(edit).kind;
+                                            if(editKind==AssistantCommand.Kind.ADD_PHONE_NUMBER || editKind==AssistantCommand.Kind.CHANGE_PHONE_NUMBER)edit+=" invalid";
+                                            if(!edit.isEmpty())deliver(edit,token,false);
+                                        };
+                                        boolean complete=!AssistantCommand.parse(phoneDictation.command()).value.isEmpty();
+                                        main.postDelayed(phoneFinish,complete?2500:30000);
+                                    } else if(accepted)deliver(command,token,false);
+                                });
+                                return;
+                            }
                             if(VoiceCommandPolicy.confidence(kind,minimum,average))main.post(()->deliver(command,token,false));
                         } catch (JSONException ignored) { /* Invalid results cannot activate anything. */ }
                     }

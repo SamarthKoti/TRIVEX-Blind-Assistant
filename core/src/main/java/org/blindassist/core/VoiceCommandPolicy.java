@@ -19,7 +19,8 @@ public final class VoiceCommandPolicy {
     }
     public static boolean confidence(AssistantCommand.Kind kind,double minimum,double average) {
         if(!Double.isFinite(minimum)||!Double.isFinite(average)||minimum<0||average>1)return false;
-        return fast(kind) ? minimum>=.35 && average>=.70 : minimum>=.75;
+        // Speed is reversible, but must wait for a final result: "one" can become "one point five".
+        return fast(kind) || kind==AssistantCommand.Kind.SPEED ? minimum>=.35 && average>=.70 : minimum>=.75;
     }
     public static boolean echo(String command,String output,boolean speaking) {
         AssistantCommand.Kind kind=AssistantCommand.parse(command).kind;

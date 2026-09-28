@@ -58,6 +58,8 @@ public final class LocationPanel implements AutoCloseable {
     private boolean granted() { return ContextCompat.checkSelfPermission(activity,Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(activity,Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED; }
     public void openScreen() { cancel();show(); }
     public void open(boolean saveCurrent) {
+        // Repeated voice results must not cancel a fix/address lookup or reset its deadline.
+        if(dialog.isShowing() && loading && this.saveCurrent==saveCurrent)return;
         cancel();
         this.saveCurrent=saveCurrent;show();
 
@@ -65,7 +67,7 @@ public final class LocationPanel implements AutoCloseable {
         else if(!permissionPending) { permissionPending=true;permissions.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION}); }
     }
     @SuppressWarnings("MissingPermission") private void fetch() {
-        stopRequest();loading=true;final long token=generation;
+        stopRequest();loading=true;keepAwake(true);final long token=generation;
         final boolean settingHome=saveCurrent;
         map.selectHome(null);
         announce("Finding your current location.");
@@ -81,11 +83,10 @@ public final class LocationPanel implements AutoCloseable {
                 stopGps();main.removeCallbacksAndMessages(null);
                 map.current(location.getLatitude(),location.getLongitude());
                 final double latitude=location.getLatitude(),longitude=location.getLongitude();
-                saveCurrent=false;
                 status.setText("Resolving current address…");
                 resolver.resolve(latitude,longitude,fields -> {
                     if(token!=generation || !dialog.isShowing())return;
-                    loading=false;
+                    loading=false;saveCurrent=false;keepAwake(false);
                     String details=LocationAddress.details(latitude,longitude,fields);
                     status.setText("Your current location is "+details);
                     if(settingHome)saveResolved(latitude,longitude,fields);
@@ -149,11 +150,16 @@ public final class LocationPanel implements AutoCloseable {
         listener=null;
     }
     private void stopRequest() { generation++;resolver.cancel();main.removeCallbacksAndMessages(null);stopGps(); }
-    private void fail(String message) { stopRequest();loading=false;saveCurrent=false;announce(message); }
+    private void keepAwake(boolean enabled) {
+        if(dialog.getWindow()==null)return;
+        if(enabled)dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+    private void fail(String message) { stopRequest();loading=false;saveCurrent=false;keepAwake(false);announce(message); }
     public void cancel() {
         stopRequest();
         if(loading)status.setText("Location request stopped. Say current location to retry.");
-        loading=false;
+        loading=false;keepAwake(false);
     }
     public void dismiss() { dialog.dismiss(); }
     @Override public void close() { cancel();dialog.dismiss();resolver.close();map.close(); }
