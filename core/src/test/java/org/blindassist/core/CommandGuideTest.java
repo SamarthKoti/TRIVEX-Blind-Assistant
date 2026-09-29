@@ -4,8 +4,6 @@ import static org.junit.Assert.*;
 public class CommandGuideTest {
     @Test public void everyGuidePhraseIsSupported() {
         for(CommandGuide.Entry entry:CommandGuide.ENTRIES) {
-            // The task explicitly leaves the Guide unchanged while retiring this phrase.
-            if(entry.command.equals("close camera")) { assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse(entry.command).kind);continue; }
             AssistantCommand.Kind kind=AssistantCommand.parse(entry.command.replace("[phone number]","9876543210")).kind;
             assertNotEquals(entry.command,AssistantCommand.Kind.NONE,kind);
             assertNotEquals(AssistantCommand.Kind.DETAILS,kind);
@@ -22,5 +20,13 @@ public class CommandGuideTest {
     @Test public void guideCommandIsExact() {
         assertEquals(AssistantCommand.Kind.GUIDE,AssistantCommand.parse(" HOW TO USE ").kind);
         assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("do not how to use").kind);
+    }
+    @Test public void currentContactAndCameraCommandsMatchAudioGuide() {
+        for(String command:new String[]{"add phone number","change phone number","save contact","close","open location","fix to one point five x"}) {
+            assertTrue(CommandGuide.ENTRIES.stream().anyMatch(e -> e.command.equals(command)));
+            assertTrue(CommandGuide.spoken().contains("Say "+command+"."));
+        }
+        assertFalse(CommandGuide.ENTRIES.stream().anyMatch(e -> e.command.equals("close camera")));
+        assertTrue(CommandGuide.spoken().contains("wait for the prompt to finish"));
     }
 }

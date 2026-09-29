@@ -25,7 +25,6 @@ public class VoiceCommandPolicyTest {
     }
     @Test public void allGuideCommandsAreActionableSomewhere() {
         for(CommandGuide.Entry e:CommandGuide.ENTRIES) {
-            if(e.command.equals("close camera"))continue; // Guide changes are explicitly out of scope.
             assertTrue(e.command,VoiceCommandPolicy.available(AssistantCommand.parse(e.command.replace("[phone number]","9876543210")).kind,true));
         }
     }

@@ -14,6 +14,7 @@ final class ReadingVoiceStream {
     private AcousticEchoCanceler echo;
     private NoiseSuppressor noise;
     private volatile boolean running,paused,reset;
+    private final java.util.concurrent.atomic.AtomicReference<String> nextGrammar=new java.util.concurrent.atomic.AtomicReference<>();
     private Thread thread;
     ReadingVoiceStream(android.content.Context context,Recognizer recognizer) {
         if(androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)throw new SecurityException("Microphone permission missing");
@@ -37,6 +38,8 @@ final class ReadingVoiceStream {
                     int count=recorder.read(buffer,0,buffer.length);
                     if(!running)break;
                     if(count<0)throw new IllegalStateException("Reading microphone error");
+                    String grammar=nextGrammar.getAndSet(null);
+                    if(grammar!=null){recognizer.reset();recognizer.setGrammar(grammar);}
                     if(reset){recognizer.reset();reset=false;}
                     if(paused||count==0)continue;
                     if(recognizer.acceptWaveForm(buffer,count)) {
@@ -51,6 +54,7 @@ final class ReadingVoiceStream {
     }
     void setPause(boolean value){paused=value;if(!value)reset=true;}
     void reset(){reset=true;}
+    void setGrammar(String grammar){nextGrammar.set(grammar);}
     void shutdown(){
         running=false;try{recorder.stop();}catch(IllegalStateException ignored){}
         if(thread!=null)try{thread.join();}catch(InterruptedException e){Thread.currentThread().interrupt();}

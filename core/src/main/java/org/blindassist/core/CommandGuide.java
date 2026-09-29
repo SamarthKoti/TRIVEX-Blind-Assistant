@@ -11,7 +11,7 @@ public final class CommandGuide {
     static {
         List<Entry> list=new ArrayList<>();
         add(list,"Start object detection.","open camera","start camera","open object detection mode");
-        add(list,"Stop object detection.","pause camera","close camera","stop detection");
+        add(list,"Stop object detection.","pause camera","close","stop detection");
         add(list,"Open the reader.","open reading mode","start reading mode","reading mode");
         add(list,"Hear the detected text.","start reading");
         add(list,"Pause reading. Say start reading to resume.","stop reading");
@@ -19,6 +19,10 @@ public final class CommandGuide {
         add(list,"Return to Home.","back to home");
         add(list,"Open Settings.","open settings");
         add(list,"Open SOS controls.","open s o s");
+        add(list,"In SOS, wait for the prompt to finish, then say plus, the country code, and each phone digit. Say save contact afterward.","add phone number");
+        add(list,"In SOS, wait for the prompt to finish, then speak the new number digit by digit, including the country code. Say save contact afterward.","change phone number");
+        add(list,"Save the number entered in SOS as your trusted contact.","save contact");
+        add(list,"Open the Location screen.","open location");
         add(list,"Hear your current location.","location","current location");
         add(list,"Save your current location as Home.","set home location");
         add(list,"Hear your saved Home address.","my home address");
@@ -35,7 +39,7 @@ public final class CommandGuide {
             add(list,"Change spoken output to Kannada.",prefix+"three",prefix+"canada");
         }
         for(String speed:new String[]{"zero point seven five","one","one point two five","one point five","two"})
-            add(list,"Set voice speed to "+speed+" times.","fix to "+speed,"fix to "+speed+" times");
+            add(list,"Set voice speed to "+speed+" times.","fix to "+speed,"fix to "+speed+" times","fix to "+speed+" x");
         add(list,"Save your trusted contact. Say the country code and number digit by digit.","set emergency number [phone number]");
         add(list,"Hear this command guide.","how to use");
         ENTRIES=Collections.unmodifiableList(list);
