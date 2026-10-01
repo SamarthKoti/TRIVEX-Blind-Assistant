@@ -39,7 +39,7 @@ final class ReadingVoiceStream {
                     if(!running)break;
                     if(count<0)throw new IllegalStateException("Reading microphone error");
                     String grammar=nextGrammar.getAndSet(null);
-                    if(grammar!=null){recognizer.reset();recognizer.setGrammar(grammar);}
+                    if(grammar!=null){recognizer.reset();recognizer.setGrammar(grammar);recognizer.setEndpointerMode(phoneInput?0:1);}
                     if(reset){recognizer.reset();reset=false;}
                     if(paused||count==0)continue;
                     if(recognizer.acceptWaveForm(buffer,count)) {
@@ -52,9 +52,10 @@ final class ReadingVoiceStream {
             } catch(Exception error){if(running)main.post(()->{if(running)listener.onError(error);});}
         },"reading-voice");thread.start();
     }
-    void setPause(boolean value){paused=value;if(!value)reset=true;}
+    void setPause(boolean value){if(paused==value)return;paused=value;if(!value)reset=true;}
     void reset(){reset=true;}
-    void setGrammar(String grammar){nextGrammar.set(grammar);}
+    private volatile boolean phoneInput;
+    void setGrammar(String grammar,boolean phone){phoneInput=phone;nextGrammar.set(grammar);}
     void shutdown(){
         running=false;try{recorder.stop();}catch(IllegalStateException ignored){}
         if(thread!=null)try{thread.join();}catch(InterruptedException e){Thread.currentThread().interrupt();}

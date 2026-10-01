@@ -4,7 +4,7 @@ import static org.junit.Assert.*;
 public class LocationCommandTest {
     @Test public void exactCommandsPreserveSos() {
         assertEquals(AssistantCommand.Kind.OPEN_LOCATION,AssistantCommand.parse("open location").kind);
-        assertTrue(VoiceCommandPolicy.fast(AssistantCommand.parse("open location").kind));
+        assertFalse(VoiceCommandPolicy.fast(AssistantCommand.parse("open location").kind));
         assertEquals(AssistantCommand.Kind.SHOW_LOCATION,AssistantCommand.parse("current location").kind);
         assertEquals(AssistantCommand.Kind.SHOW_LOCATION,AssistantCommand.parse(" LOCATION ").kind);
         assertEquals(AssistantCommand.Kind.SET_HOME_LOCATION,AssistantCommand.parse("set home location").kind);

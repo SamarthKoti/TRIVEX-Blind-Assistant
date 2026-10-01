@@ -39,6 +39,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     private volatile long outputHoldUntil;
     private String partialCandidate="";
     private long partialSince;
+    private final org.blindassist.core.VoiceUtterance utterance=new org.blindassist.core.VoiceUtterance();
     private final org.blindassist.core.PhoneDictation phoneDictation=new org.blindassist.core.PhoneDictation();
     private Runnable phoneFinish;
     private String commandGrammar;
@@ -51,11 +52,15 @@ public final class OfflineVoiceActivator implements AutoCloseable {
         for(String first:names){digits.put(first);digits.put("plus "+first);for(String second:names)digits.put(first+" "+second);}
         digits.put("cancel");digits.put("back to home");
         String grammar=enabled?digits.toString():commandGrammar;
-        worker.execute(()->{if(valid(token)&&readingService!=null)readingService.setGrammar(grammar);});
+        worker.execute(()->{if(valid(token)&&readingService!=null){
+            readingService.setGrammar(grammar,enabled);
+            if(!enabled)readingService.setPause(paused);
+        }});
     }
     public void setRealtimeControls(boolean enabled) { realtimeControls=enabled; }
     public void setOutputSpeaking(boolean speaking) {
-        outputSpeaking=speaking;if(!speaking)outputHoldUntil=android.os.SystemClock.elapsedRealtime()+800;
+        if(outputSpeaking && !speaking)outputHoldUntil=android.os.SystemClock.elapsedRealtime()+800;
+        outputSpeaking=speaking;
         if(phoneGrammar)worker.execute(()->{if(readingService!=null)readingService.setPause(speaking);});
     }
     public void setOutputText(String text) { outputText=text==null?"":text; }
@@ -69,6 +74,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     public void setActive(boolean active) {
         if (closed || active == requested) return;
         requested = active;
+        utterance.clear();partialCandidate="";lastPartial="";lastPartialTime=0;
         phoneDictation.clear();phoneGrammar=false;if(phoneFinish!=null)main.removeCallbacks(phoneFinish);
         final long token = generation.incrementAndGet();
         if (active) listener.onState("Preparing offline voice activation");
@@ -91,6 +97,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                 commandGrammar=grammar.toString();
                 recognizer = new Recognizer(model,16000f,commandGrammar);
                 recognizer.setWords(true);
+                recognizer.setEndpointerMode(1); // Short commands; phone input retains the original timing.
                 if(readingControls || realtimeControls)readingService=new ReadingVoiceStream(context,recognizer);
                 else service = new SpeechService(recognizer,16000f);
                 if (!valid(token)) { releaseRecording(); return; }
@@ -102,13 +109,13 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                             String interrupt=readingControls?org.blindassist.core.ReadingVoiceControl.command(raw):"";
                             String command=interrupt.isEmpty()?raw:interrupt;
                             main.post(() -> {
-                                if(!valid(token) || paused)return;
+                                if(!valid(token) || paused || utterance.delivered())return;
                                 AssistantCommand parsed=AssistantCommand.parse(command);
                                 if(command.equals("close") || !VoiceCommandPolicy.fast(parsed.kind) || !VoiceCommandPolicy.available(parsed.kind,readingControls)) {partialCandidate="";return;}
                                 long now=android.os.SystemClock.elapsedRealtime();
                                 if(!command.equals(partialCandidate)){partialCandidate=command;partialSince=now;}
                                 boolean immediate=!interrupt.isEmpty() || parsed.kind==AssistantCommand.Kind.CANCEL;
-                                if(!immediate && now-partialSince<180)return;
+                                if(!immediate && now-partialSince<100)return;
                                 deliver(command,token,true);
                             });
                         } catch(JSONException ignored) { }
@@ -126,12 +133,15 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                             if(words!=null&&words.length()>0)average/=words.length();
                             String command=parsed.optString("text").trim();
                             AssistantCommand.Kind kind=AssistantCommand.parse(command).kind;
+                            if(org.blindassist.app.BuildConfig.DEBUG && !command.isEmpty())android.util.Log.d("TrivexVoice","Final kind="+kind+" min="+Math.round(minimum*100)+" avg="+Math.round(average*100));
                             // Vosk can endpoint after the prefix/country code. Keep digit-only continuations.
                             if(!readingControls) {
                                 final boolean accepted=VoiceCommandPolicy.confidence(kind,minimum,average);
                                 final double wordMinimum=minimum,wordAverage=average;
                                 main.post(()->{
                                     if(!valid(token)||paused)return;
+                                    partialCandidate="";
+                                    if(utterance.finish())return;
                                     if(phoneGrammar && outputSpeaking)return;
                                     if(phoneGrammar && org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Phone result: words="+command.split(" ").length+" confidence="+Math.round(wordAverage*100)+" active="+phoneDictation.active()+" unknown="+command.contains("[unk]")+" digitsOnly="+command.matches("(?:(?:plus|zero|one|two|three|four|five|six|seven|eight|nine|oh)|[+0-9() -])+"));
                                     boolean phoneResult=phoneDictation.active() && wordAverage>=.50;
@@ -159,7 +169,12 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                                 });
                                 return;
                             }
-                            if(VoiceCommandPolicy.confidence(kind,minimum,average))main.post(()->deliver(command,token,false));
+                            final boolean accepted=VoiceCommandPolicy.confidence(kind,minimum,average);
+                            main.post(()->{
+                                if(!valid(token)||paused)return;
+                                partialCandidate="";
+                                if(!utterance.finish() && accepted)deliver(command,token,false);
+                            });
                         } catch (JSONException ignored) { /* Invalid results cannot activate anything. */ }
                     }
                     @Override public void onError(Exception error) { reportFailure(token); }
@@ -179,12 +194,13 @@ public final class OfflineVoiceActivator implements AutoCloseable {
         long now=android.os.SystemClock.elapsedRealtime();
         if(command.equals(lastPartial)&&now-lastPartialTime<1200)return;
         lastPartial=command;lastPartialTime=now;partialCandidate="";
+        if(partial)utterance.acceptPartial();
         if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Accepted "+AssistantCommand.parse(command).kind+" via "+(partial?"partial":"final"));
         listener.onCommand(command);
         if(phoneGrammar && (AssistantCommand.parse(command).kind==AssistantCommand.Kind.CANCEL || AssistantCommand.parse(command).kind==AssistantCommand.Kind.BACK_HOME)) {
             phoneDictation.clear();if(phoneFinish!=null)main.removeCallbacks(phoneFinish);phoneGrammar(false,token);
         }
-        worker.execute(()->{if(valid(token)){if(service!=null)service.reset();if(readingService!=null)readingService.reset();}});
+        // Let Vosk finish this utterance naturally; resetting asynchronously can erase the next one.
     }
     public void whenStopped(Runnable callback) {
         if(closed)return;

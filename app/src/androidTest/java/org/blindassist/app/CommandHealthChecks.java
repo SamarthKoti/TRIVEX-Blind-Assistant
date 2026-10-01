@@ -33,6 +33,8 @@ final class CommandHealthChecks {
         AppPreferences original=new AppPreferences(home);String language=original.language();float speed=original.speed();
         SharedPreferences settings=home.getSharedPreferences("accessibility",0);boolean muted=settings.getBoolean("muted",false),voice=settings.getBoolean("voiceEnabled",false);
         try{
+            ui(()->home.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+            test("Activity resumed before device checks",()->waitFor(()->ui(()->require((Boolean)field(home,"resumed"),"Activity not resumed"))));
             for(CommandGuide.Entry e:CommandGuide.ENTRIES)test("grammar: "+e.command,()->require(VoiceCommandPolicy.available(AssistantCommand.parse(e.command.replace("[phone number]","9876543210")).kind,true),"Unsupported guide command"));
             test("Settings opens",()->{command("open settings");require(((Dialog)field(home,"settingsDialog")).isShowing(),"No Settings");});
             test("SOS opens without sending",()->{command("open s o s");require(((Dialog)field(home,"sosDialog")).isShowing(),"No SOS");});
@@ -42,17 +44,30 @@ final class CommandHealthChecks {
             command("change language to english");
             test("Auto off",()->{command("auto off");require((Boolean)field(home,"muted"),"Not muted");});
             test("Auto on",()->{command("auto on");require(!(Boolean)field(home,"muted"),"Still muted");});
-            test("Camera opens and YOLO produces frames",()->{command("open camera");waitFor(()->require((Boolean)field(home,"running")&&(Integer)field(home,"frameCount")>0,"No camera inference frames"));});
+            test("Camera opens and YOLO produces frames",()->{command("open camera");waitFor(()->ui(()->require((Boolean)field(home,"running")&&(Long)field(home,"lastResult")>0,"No camera inference frames; resumed="+field(home,"resumed")+", status="+field(home,"status")))) ;});
             test("Describe surroundings handler",()->command("describe surroundings"));
             test("Stop detection",()->{command("stop detection");require(!(Boolean)field(home,"running"),"Detection still active");});
             test("How to use audio and listening during TTS",()->{
                 SpeechOutput speech=(SpeechOutput)field(home,"speech");waitFor(()->require((Boolean)field(speech,"ready"),"Offline voice unavailable"));
                 command("how to use");require(speech.isReading(),"Guide not speaking");
                 Object microphone=field(home,"voice");require(!(Boolean)field(microphone,"paused"),"Mic paused during speech");
-                require(field(microphone,"readingService")!=null,"No echo-cancelled microphone");
+                waitFor(()->require(field(microphone,"readingService")!=null,"No echo-cancelled microphone; resumed="+field(home,"resumed")));
             });
             test("Stop speaking cancels audio",()->{command("stop speaking");require(!((SpeechOutput)field(home,"speech")).isReading(),"Speech queue still active");});
+            test("Leaving phone input during prompt resumes microphone",()->{
+                Object microphone=field(home,"voice");Object stream=field(microphone,"readingService");require(stream!=null,"No microphone");
+                Method mode=microphone.getClass().getDeclaredMethod("phoneGrammar",boolean.class,long.class);mode.setAccessible(true);
+                long token=((java.util.concurrent.atomic.AtomicLong)field(microphone,"generation")).get();
+                ui(()->{mode.invoke(microphone,true,token);((OfflineVoiceActivator)microphone).setOutputSpeaking(true);});
+                waitFor(()->require((Boolean)field(stream,"paused"),"Prompt did not suspend phone capture"));
+                ui(()->mode.invoke(microphone,false,token));waitFor(()->require(!(Boolean)field(stream,"paused"),"Microphone remained paused"));
+                ui(()->((OfflineVoiceActivator)microphone).setOutputSpeaking(false));
+            });
             test("Current location opens/fetches",()->{command("current location");Object panel=field(home,"locationFeature");require(((Dialog)field(panel,"dialog")).isShowing(),"No Location panel");});
+            test("Current location completes without hanging",()->{
+                Object panel=field(home,"locationFeature");for(int n=0;n<400;n++){boolean[] loading={true};ui(()->loading[0]=(Boolean)field(panel,"loading"));if(!loading[0])break;SystemClock.sleep(100);}
+                ui(()->{require(!(Boolean)field(panel,"loading"),"Location exceeded deadline");require(((TextView)field(panel,"status")).getText().toString().startsWith("Your current location is "),"Current GPS/address not available");});
+            });
             test("My home address display",()->{command("my home address");Object panel=field(home,"locationFeature");require(!((TextView)field(panel,"home")).getText().toString().isEmpty(),"No saved-address feedback");});
             SafeContext safe=new SafeContext(home);safe.getSharedPreferences("",0).edit().clear().commit();AppPreferences isolated=new AppPreferences(safe);
             test("Set home persistence (isolated)",()->{isolated.homeLocation(15.1,74.2,new String[]{"Area","City","District","123456"});AppPreferences reload=new AppPreferences(safe);require(reload.homeLocation()[0]==15.1&&reload.homeAddress()[3].equals("123456"),"Home not persisted");});

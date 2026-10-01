@@ -15,13 +15,14 @@ public final class ReadingModeChecks extends Instrumentation {
     private int passed,failed,saved;
     private boolean commandHealth;
     private boolean contactChecks;
+    private boolean acousticChecks;
     private final StringBuilder report=new StringBuilder();
     private TextReaderActivity activity;
     private MainActivity home;
     private SpeechOutput speech;
     private final String document="The first line has several clearly spoken words.\nThe second line continues in the correct order.\nThe final line finishes this short reading test.";
     private interface Check { void run() throws Exception; }
-    @Override public void onCreate(Bundle args){super.onCreate(args);commandHealth=args!=null&&"true".equals(args.getString("commandHealth"));contactChecks=args!=null&&"true".equals(args.getString("contactChecks"));start();}
+    @Override public void onCreate(Bundle args){super.onCreate(args);commandHealth=args!=null&&"true".equals(args.getString("commandHealth"));contactChecks=args!=null&&"true".equals(args.getString("contactChecks"));acousticChecks=args!=null&&"true".equals(args.getString("acousticChecks"));start();}
     private void require(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     private void test(String name,Check check){
         try{check.run();passed++;report.append("PASS ");}catch(Exception|AssertionError e){failed++;report.append("FAIL ").append(e).append(" ");}
@@ -79,6 +80,7 @@ public final class ReadingModeChecks extends Instrumentation {
         require(error[0]==null&&result[0].replaceAll("\\s+"," ").equals(text.replaceAll("\\s+"," ")),"OCR start/order/end mismatch");
     }
     @Override public void onStart(){
+        if(acousticChecks){new AcousticCommandChecks(this).run();return;}
         if(contactChecks){new ContactChecks(this).run();return;}
         if(commandHealth){new CommandHealthChecks(this).run();return;}
         AppPreferences prefs=new AppPreferences(getTargetContext());String savedLanguage=prefs.language();float savedSpeed=prefs.speed();prefs.language("en");prefs.speed(1f);
