@@ -129,7 +129,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                         if(!valid(token) || paused)return;
                         try {
                             String raw=new JSONObject(result).optString("partial").trim();
-                            String interrupt=readingControls?org.blindassist.core.ReadingVoiceControl.command(raw):"";
+                            String interrupt=readingControls?org.blindassist.core.ReadingVoiceControl.command(raw):guideControls?org.blindassist.core.GuideVoiceControl.command(raw,"en"):"";
                             String command=interrupt.isEmpty()?raw:interrupt;
                             main.post(() -> {
                                 if(!valid(token) || paused || utterance.delivered())return;
@@ -138,7 +138,6 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                                 if(command.equals("close") || !(VoiceCommandPolicy.fast(parsed.kind)||guideStop) || !VoiceCommandPolicy.available(parsed.kind,readingControls)) {partialCandidate="";return;}
                                 long now=android.os.SystemClock.elapsedRealtime();
                                 if(!command.equals(partialCandidate)){partialCandidate=command;partialSince=now;}
-                                if(guideStop && now-partialSince<300)return;
                                 boolean immediate=!interrupt.isEmpty() || guideStop || parsed.kind==AssistantCommand.Kind.CANCEL;
                                 if(!immediate && now-partialSince<100)return;
                                 deliver(command,token,true);
@@ -156,8 +155,11 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                                 double value=words.getJSONObject(i).optDouble("conf",0);minimum=Math.min(minimum,value);average+=value;
                             }
                             if(words!=null&&words.length()>0)average/=words.length();
-                            String command=parsed.optString("text").trim();
+                            String recognized=parsed.optString("text").trim();
+                            String acknowledgement=guideControls?org.blindassist.core.GuideVoiceControl.command(recognized,"en"):"";
+                            String command=acknowledgement.isEmpty()?recognized:acknowledgement;
                             AssistantCommand.Kind kind=AssistantCommand.parse(command).kind;
+                            if(org.blindassist.app.BuildConfig.DEBUG && guideControls)android.util.Log.d("TrivexVoice","Guide result: "+command.replaceAll("\\b(?!(?:i|got|it|unknown)\\b)[a-z0-9]+\\b","_")+" speaking="+outputSpeaking);
                             if(org.blindassist.app.BuildConfig.DEBUG && !command.isEmpty())android.util.Log.d("TrivexVoice","Final kind="+kind+" min="+Math.round(minimum*100)+" avg="+Math.round(average*100));
                             // Vosk can endpoint after the prefix/country code. Keep digit-only continuations.
                             if(!readingControls) {

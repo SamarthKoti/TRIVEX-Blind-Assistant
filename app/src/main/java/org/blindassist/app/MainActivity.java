@@ -328,7 +328,10 @@ public final class MainActivity extends AppCompatActivity {
             if(language.equals(selectedLanguage))content.post(() -> ((android.widget.ScrollView)content).smoothScrollTo(0,button.getTop()));
         }
         guideDialog=makeDialog(content);
-        guideDialog.setOnDismissListener(dialog -> voice.setGuideControls(false));
+        guideDialog.setOnDismissListener(dialog -> {
+            // A previous guide can finish dismissing after the replacement is already visible.
+            if(dialog==guideDialog)voice.setGuideControls(false);
+        });
         content.findViewById(R.id.guideClose).setOnClickListener(v -> handleCommand("back to home"));
         showPanel(guideDialog);
         voice.setGuideControls(true);

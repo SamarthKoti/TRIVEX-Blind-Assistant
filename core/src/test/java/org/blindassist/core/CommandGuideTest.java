@@ -70,4 +70,11 @@ public class CommandGuideTest {
         assertEquals(AssistantCommand.Kind.STOP_READING,AssistantCommand.parse("stop reading").kind);
         assertEquals(AssistantCommand.Kind.PAUSE,AssistantCommand.parse("stop detection").kind);
     }
+    @Test public void guideInterruptionAfterNarration() {
+        assertEquals("i got it",GuideVoiceControl.command("camera describes objects i got it","en"));
+        assertEquals("i got it",GuideVoiceControl.command("कुछ शब्द समझ गया","hi"));
+        assertEquals("",GuideVoiceControl.command("not i got it","en"));
+        assertEquals("",GuideVoiceControl.command("i got it wrong","en"));
+        assertEquals("",GuideVoiceControl.command("random words","en"));
+    }
 }
