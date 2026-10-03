@@ -289,21 +289,49 @@ public final class MainActivity extends AppCompatActivity {
         if(dialog.getWindow()!=null) { dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);dialog.getWindow().setGravity(Gravity.BOTTOM); }
     }
     private void dismissPanels() { if(guideDialog!=null)guideDialog.dismiss(); settingsDialog.dismiss();sosDialog.dismiss();if(locationFeature!=null)locationFeature.dismiss(); }
-    private void openGuide() {
-        if(guideDialog==null) {
-            View content=getLayoutInflater().inflate(R.layout.panel_guide,new FrameLayout(this),false);
-            content.setBackground(new org.blindassist.app.ui.AuroraDrawable());
-            LinearLayout entries=content.findViewById(R.id.guideEntries);
-            for(CommandGuide.Entry entry:CommandGuide.entries(options.language())) {
+    private void openGuide() { openGuide(null); }
+    private void openGuide(String selectedLanguage) { openGuide(selectedLanguage,false); }
+    private void openGuide(String selectedLanguage,boolean features) {
+        if(guideDialog!=null)guideDialog.dismiss();
+        View content=getLayoutInflater().inflate(R.layout.panel_guide,new FrameLayout(this),false);
+        content.setBackground(new org.blindassist.app.ui.AuroraDrawable());
+        LinearLayout entries=content.findViewById(R.id.guideEntries);
+        String[] codes={"en","hi","kn","mr","te"};
+        String[] names={"English","Hindi","Kannada","Marathi","Telugu"};
+        java.util.List<LinearLayout> sections=new java.util.ArrayList<>();
+        org.blindassist.app.ui.GlassButton featureButton=new org.blindassist.app.ui.GlassButton(this,null);
+        featureButton.setText("TRIVEX features");entries.addView(featureButton,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout featureSection=new LinearLayout(this);featureSection.setOrientation(LinearLayout.VERTICAL);
+        for(CommandGuide.Entry entry:org.blindassist.core.FeatureGuide.entries(options.language())) {
+            TextView title=new TextView(this);title.setText(entry.command);title.setTextSize(18);title.setTextColor(0xFFF7FBFF);title.setTypeface(null,android.graphics.Typeface.BOLD);
+            title.setPadding(0,(int)(16*getResources().getDisplayMetrics().density),0,0);featureSection.addView(title);
+            TextView explanation=new TextView(this);explanation.setText(entry.purpose);explanation.setTextSize(16);explanation.setTextColor(0xFFE3EEFF);featureSection.addView(explanation);
+        }
+        featureSection.setVisibility(features?View.VISIBLE:View.GONE);entries.addView(featureSection);sections.add(featureSection);
+        featureButton.setOnClickListener(v -> { speech.stop();for(LinearLayout other:sections)other.setVisibility(other==featureSection?View.VISIBLE:View.GONE); });
+        for(int i=0;i<codes.length;i++) {
+            String language=codes[i];
+            org.blindassist.app.ui.GlassButton button=new org.blindassist.app.ui.GlassButton(this,null);
+            button.setText(names[i]);
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+            params.topMargin=(int)(12*getResources().getDisplayMetrics().density);entries.addView(button,params);
+            LinearLayout section=new LinearLayout(this);section.setOrientation(LinearLayout.VERTICAL);
+            for(CommandGuide.Entry entry:CommandGuide.entries(language)) {
                 TextView command=new TextView(this);command.setText(entry.command);command.setTextSize(18);command.setTextColor(0xFFF7FBFF);
                 command.setTypeface(null,android.graphics.Typeface.BOLD);
-                command.setPadding(0,(int)(16*getResources().getDisplayMetrics().density),0,0);entries.addView(command);
-                TextView purpose=new TextView(this);purpose.setText(entry.purpose);purpose.setTextSize(16);purpose.setTextColor(0xFFE3EEFF);entries.addView(purpose);
+                command.setPadding(0,(int)(16*getResources().getDisplayMetrics().density),0,0);section.addView(command);
+                TextView purpose=new TextView(this);purpose.setText(entry.purpose);purpose.setTextSize(16);purpose.setTextColor(0xFFE3EEFF);section.addView(purpose);
             }
-            guideDialog=makeDialog(content);
-            content.findViewById(R.id.guideClose).setOnClickListener(v -> guideDialog.dismiss());
+            section.setVisibility(language.equals(selectedLanguage)?View.VISIBLE:View.GONE);
+            entries.addView(section);sections.add(section);
+            button.setOnClickListener(v -> { speech.stop();for(LinearLayout other:sections)other.setVisibility(other==section?View.VISIBLE:View.GONE); });
+            if(language.equals(selectedLanguage))content.post(() -> ((android.widget.ScrollView)content).smoothScrollTo(0,button.getTop()));
         }
+        guideDialog=makeDialog(content);
+        guideDialog.setOnDismissListener(dialog -> voice.setGuideControls(false));
+        content.findViewById(R.id.guideClose).setOnClickListener(v -> handleCommand("back to home"));
         showPanel(guideDialog);
+        voice.setGuideControls(true);
     }
     private void prepareLocation() { if(guideDialog!=null)guideDialog.dismiss();settingsDialog.dismiss();sosDialog.dismiss();stopCamera(); }
     private void openLocation(boolean saveHome) { if(startupPermissionsInFlight)return;prepareLocation();locationFeature.open(saveHome); }
@@ -323,7 +351,9 @@ public final class MainActivity extends AppCompatActivity {
         AssistantCommand command=AssistantCommand.parse(raw);
         switch(command.kind) {
             case BACK_HOME: dismissPanels();stopCamera();speech.stop();break;
-            case GUIDE: gemini.stop();speech.readDocument(CommandGuide.spoken(options.language()));break;
+            case FEATURES: openGuide(null,true);speech.readDocument(org.blindassist.core.FeatureGuide.spoken(options.language()));break;
+            case GUIDE: openGuide(options.language());speech.readDocument(CommandGuide.spoken(options.language()));break;
+            case GUIDE_STOP: if(guideDialog!=null && guideDialog.isShowing())speech.stop();break;
             case CAMERA: dismissPanels();requestCameraStart();break;
             case PAUSE: stopCamera();break;
             case READING: openReading();break;

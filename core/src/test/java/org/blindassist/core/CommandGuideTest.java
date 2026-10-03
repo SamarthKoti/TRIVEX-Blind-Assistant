@@ -29,4 +29,45 @@ public class CommandGuideTest {
         assertFalse(CommandGuide.ENTRIES.stream().anyMatch(e -> e.command.equals("close camera")));
         assertTrue(CommandGuide.spoken().contains("wait for the prompt to finish"));
     }
+    @Test public void featureDisplayAndAudioMatch() {
+        for(String language:new String[]{"en","hi","kn","mr","te"}) {
+            assertEquals(6,FeatureGuide.entries(language).size());
+            for(CommandGuide.Entry entry:FeatureGuide.entries(language)) {
+                assertTrue(FeatureGuide.spoken(language).contains(entry.command));
+                assertTrue(FeatureGuide.spoken(language).contains(entry.purpose));
+            }
+        }
+    }
+    @Test public void featureAliasesAndGuideInterruption() {
+        assertEquals(AssistantCommand.Kind.FEATURES,AssistantCommand.parse("TRIVEX features").kind);
+        for(String language:new String[]{"hi","kn","mr","te"}) {
+            assertTrue(CommandGuide.entries(language).stream().anyMatch(e -> AssistantCommand.parse(e.command).kind==AssistantCommand.Kind.GUIDE));
+            for(java.util.Map.Entry<String,String> entry:CommandRegistry.phrases(language).entrySet())
+                if(entry.getValue().equals("trivex features"))assertEquals(AssistantCommand.Kind.FEATURES,AssistantCommand.parse(entry.getKey()).kind);
+        }
+        assertEquals(AssistantCommand.Kind.GUIDE_STOP,AssistantCommand.parse("i got it").kind);
+        assertFalse(VoiceCommandPolicy.fast(AssistantCommand.Kind.GUIDE_STOP));
+        assertFalse(VoiceCommandPolicy.echo("i got it","Say I got it to stop the guide",true));
+        assertEquals(AssistantCommand.Kind.STOP_READING,AssistantCommand.parse("stop reading").kind);
+    }
+    @Test public void englishVoskFeatureNameFallback() {
+        for(String phrase:new String[]{"trivex feature","trivex features","feature","features"})
+            assertEquals(AssistantCommand.Kind.FEATURES,AssistantCommand.parse(phrase).kind);
+        assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("some random features").kind);
+        assertFalse(VoiceCommandPolicy.fast(AssistantCommand.Kind.FEATURES));
+        assertFalse(VoiceCommandPolicy.confidence(AssistantCommand.Kind.FEATURES,.5,.83));
+        assertTrue(VoiceCommandPolicy.confidence(AssistantCommand.Kind.FEATURES,.9,.95));
+    }
+    @Test public void guideAcknowledgementInFiveLanguages() {
+        String[] phrases={"I got it","समझ गया","ಅರ್ಥ ಆಯಿತು","समजलं","అర్థమైంది"};
+        String[] languages={"en","hi","kn","mr","te"};
+        for(int i=0;i<phrases.length;i++) {
+            assertEquals(AssistantCommand.Kind.GUIDE_STOP,AssistantCommand.parse(phrases[i]).kind);
+            if(i>0)assertEquals("i got it",CommandRegistry.nativeCanonical(phrases[i],languages[i]));
+            assertTrue(CommandGuide.spoken(languages[i]).contains(phrases[i].toLowerCase(java.util.Locale.ROOT)));
+        }
+        assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("stop").kind);
+        assertEquals(AssistantCommand.Kind.STOP_READING,AssistantCommand.parse("stop reading").kind);
+        assertEquals(AssistantCommand.Kind.PAUSE,AssistantCommand.parse("stop detection").kind);
+    }
 }

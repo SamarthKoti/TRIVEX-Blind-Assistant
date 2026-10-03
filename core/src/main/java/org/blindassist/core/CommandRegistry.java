@@ -17,6 +17,8 @@ public final class CommandRegistry {
         add("describe surroundings","आसपास बताओ","ಸುತ್ತಮುತ್ತ ಹೇಳು","आजूबाजूला काय आहे सांगा","చుట్టూ ఏముందో చెప్పు");
         add("back to home","होम पर जाओ","ಹೋಮ್‌ಗೆ ಹೋಗು","होमवर जा","హోమ్‌కి వెళ్లు");
         add("open settings","सेटिंग्स खोलो","ಸೆಟ್ಟಿಂಗ್ಸ್ ತೆರೆ","सेटिंग्स उघडा","సెట్టింగ్స్ తెరువు");
+        add("i got it","समझ गया","ಅರ್ಥ ಆಯಿತು","समजलं","అర్థమైంది");
+        add("trivex features","ट्रिवेक्स फीचर्स","ಟ್ರಿವೆಕ್ಸ್ ವೈಶಿಷ್ಟ್ಯಗಳು","ट्रिवेक्स फीचर्स","ట్రివెక్స్ ఫీచర్లు");
         add("how to use","कैसे इस्तेमाल करें","ಹೇಗೆ ಬಳಸಬೇಕು","कसे वापरायचे","ఎలా వాడాలి");
         add("disable voice activation","वॉइस बंद करो","ವಾಯ್ಸ್ ಆಫ್","व्हॉइस बंद करा","వాయిస్ ఆఫ్");
         add("stop speaking","बोलना बंद करो","ಮಾತು ನಿಲ್ಲಿಸು","बोलणे थांबवा","మాట్లాడటం ఆపు");
@@ -54,6 +56,7 @@ public final class CommandRegistry {
     public static String nativeCanonical(String text,String language) {
         if(text==null)return "";
         String normalized=normalize(text);
+        if(normalized.equalsIgnoreCase("back to home"))return "back to home";
         for(Map.Entry<String,String> entry:phrases(language).entrySet()) {
             String phrase=normalize(entry.getKey());
             if(normalized.equals(phrase))return entry.getValue();

@@ -5,7 +5,7 @@ public class NativeLanguageTest {
     @Test public void selectedLanguageRejectsEnglishAndOtherLanguages() {
         for(String language:new String[]{"hi","kn","mr","te"}) {
             assertEquals("",CommandRegistry.nativeCanonical("open camera",language));
-            assertEquals(35,CommandGuide.entries(language).size());
+            assertEquals(37,CommandGuide.entries(language).size());
             for(java.util.Map.Entry<String,String> entry:CommandRegistry.phrases(language).entrySet())
                 assertEquals(entry.getValue(),CommandRegistry.nativeCanonical(entry.getKey()+"।",language));
             assertFalse(CommandGuide.spoken(language).contains("Say "));

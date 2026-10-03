@@ -3,7 +3,7 @@ import java.util.*;
 
 /** Exact grammar; English control phrases are independent of spoken output language. */
 public final class AssistantCommand {
-    public enum Kind { NONE, GUIDE, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, OPEN_LOCATION, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, SPEED_UP, SPEED_DOWN, CONTACT, EDIT_CONTACT, ADD_PHONE_NUMBER, CHANGE_PHONE_NUMBER, SAVE_CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
+    public enum Kind { NONE, FEATURES, GUIDE, GUIDE_STOP, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, OPEN_LOCATION, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, SPEED_UP, SPEED_DOWN, CONTACT, EDIT_CONTACT, ADD_PHONE_NUMBER, CHANGE_PHONE_NUMBER, SAVE_CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
     public final Kind kind;
     public final String value;
     private AssistantCommand(Kind kind,String value) { this.kind=kind; this.value=value; }
@@ -21,6 +21,9 @@ public final class AssistantCommand {
             case "speed up": return of(Kind.SPEED_UP);
             case "slow down": return of(Kind.SPEED_DOWN);
             case "how to use": return of(Kind.GUIDE);
+            // The English Vosk vocabulary omits the app name and returns only the final word.
+            case "trivex features": case "trivex feature": case "features": case "feature": return of(Kind.FEATURES);
+            case "i got it": return of(Kind.GUIDE_STOP);
             case "open object detection mode": case "open camera": case "start camera": return of(Kind.CAMERA);
             case "pause camera": case "close": case "stop detection": return of(Kind.PAUSE);
             case "save contact": return of(Kind.SAVE_CONTACT);

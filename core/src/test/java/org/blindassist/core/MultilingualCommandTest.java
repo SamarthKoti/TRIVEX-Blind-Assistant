@@ -4,7 +4,7 @@ import static org.junit.Assert.*;
 public class MultilingualCommandTest {
     @Test public void allProvidedTranslationsUseExistingActions() {
         for(String language:new String[]{"hi","kn","mr","te"}) {
-            assertEquals(35,CommandRegistry.phrases(language).size());
+            assertEquals(37,CommandRegistry.phrases(language).size());
             for(java.util.Map.Entry<String,String> entry:CommandRegistry.phrases(language).entrySet()) {
                 String suffix=entry.getValue().equals("set emergency number")?" +91 9876543210":"";
                 AssistantCommand expected=AssistantCommand.parse(entry.getValue()+suffix);

@@ -26,7 +26,7 @@ public final class VoiceCommandPolicy {
     }
     public static boolean echo(String command,String output,boolean speaking) {
         AssistantCommand.Kind kind=AssistantCommand.parse(command).kind;
-        if(!speaking || kind==AssistantCommand.Kind.CANCEL || kind==AssistantCommand.Kind.STOP_READING || kind==AssistantCommand.Kind.BACK_HOME)return false;
+        if(!speaking || kind==AssistantCommand.Kind.GUIDE_STOP || kind==AssistantCommand.Kind.CANCEL || kind==AssistantCommand.Kind.STOP_READING || kind==AssistantCommand.Kind.BACK_HOME)return false;
         // Location is not an interruption: never navigate on recognition of speaker output.
         if(kind==AssistantCommand.Kind.OPEN_LOCATION || kind==AssistantCommand.Kind.SHOW_LOCATION)return true;
         String spoken=output==null?"":output.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+"," ");

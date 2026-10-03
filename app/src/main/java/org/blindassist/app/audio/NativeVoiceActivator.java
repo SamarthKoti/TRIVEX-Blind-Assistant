@@ -14,7 +14,9 @@ final class NativeVoiceActivator implements AutoCloseable {
     private final OfflineVoiceActivator.Listener listener;
     private final Handler main=new Handler(Looper.getMainLooper());
     private SpeechRecognizer recognizer;
-    private boolean closed,paused,speaking,phoneInput,delivered;
+    private boolean closed,paused,speaking,phoneInput,delivered,guideControls;
+    private long guideStopSince;
+    void setGuideControls(boolean enabled){guideControls=enabled;guideStopSince=0;}
     private String output="",digits="",lastCommand="";
     private long echoUntil,lastCommandAt;
     private int attempt,errors;
@@ -84,8 +86,13 @@ final class NativeVoiceActivator implements AutoCloseable {
         String raw=CommandRegistry.normalize(texts.get(0));
         String command=CommandRegistry.nativeCanonical(raw,language);
         AssistantCommand.Kind kind=AssistantCommand.parse(command).kind;
-        boolean interruption=kind==AssistantCommand.Kind.STOP_READING||kind==AssistantCommand.Kind.CANCEL||kind==AssistantCommand.Kind.BACK_HOME;
-        if(partial&&!interruption)return;
+        boolean interruption=kind==AssistantCommand.Kind.GUIDE_STOP||kind==AssistantCommand.Kind.STOP_READING||kind==AssistantCommand.Kind.CANCEL||kind==AssistantCommand.Kind.BACK_HOME;
+        if(partial && kind==AssistantCommand.Kind.GUIDE_STOP) {
+            if(!guideControls||reader)return;
+            long now=SystemClock.elapsedRealtime();
+            if(guideStopSince==0)guideStopSince=now;
+            if(now-guideStopSince<300)return;
+        } else { guideStopSince=0;if(partial&&!interruption)return; }
         boolean echo=speaking||SystemClock.elapsedRealtime()<echoUntil;
         if(echo&&!interruption&&(phoneInput||kind==AssistantCommand.Kind.OPEN_LOCATION||kind==AssistantCommand.Kind.SHOW_LOCATION||CommandRegistry.normalize(output).contains(raw)))return;
         float[] scores=results.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);

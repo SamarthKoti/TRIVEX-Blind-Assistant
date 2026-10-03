@@ -42,6 +42,8 @@ public final class CommandGuide {
             add(list,"Set voice speed to "+speed+" times.","fix to "+speed,"fix to "+speed+" times","fix to "+speed+" x");
         add(list,"Save your trusted contact. Say the country code and number digit by digit.","set emergency number [phone number]");
         add(list,"Hear this command guide.","how to use");
+        add(list,"Hear what TRIVEX features do and when to use them.","trivex features");
+        add(list,"Stop the spoken guide and keep it open.","i got it");
         add(list,"Increase voice speed one step.","speed up");
         add(list,"Decrease voice speed one step.","slow down");
         ENTRIES=Collections.unmodifiableList(list);

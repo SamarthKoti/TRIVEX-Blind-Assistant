@@ -37,7 +37,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     private boolean requested;
     private volatile boolean paused;
     private volatile boolean closed;
-    private volatile boolean readingControls,realtimeControls,outputSpeaking;
+    private volatile boolean readingControls,realtimeControls,outputSpeaking,guideControls;
     private volatile String outputText="";
     private volatile long outputHoldUntil;
     private String partialCandidate="";
@@ -60,6 +60,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
             if(!enabled)readingService.setPause(paused);
         }});
     }
+    public void setGuideControls(boolean enabled) { guideControls=enabled;if(nativeVoice!=null)nativeVoice.setGuideControls(enabled); }
     public void setRealtimeControls(boolean enabled) { realtimeControls=enabled; }
     public void setOutputSpeaking(boolean speaking) {
         if(outputSpeaking && !speaking)outputHoldUntil=android.os.SystemClock.elapsedRealtime()+800;
@@ -98,7 +99,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                         public void onCommand(String value){if(valid(token)&&!paused)listener.onCommand(value);}
                         public void onProblem(String value){if(valid(token)){setActive(false);listener.onProblem(value);}}
                     });
-                    nativeVoice.setOutputText(outputText);nativeVoice.setOutputSpeaking(outputSpeaking);nativeVoice.setPaused(paused);nativeVoice.start();
+                    nativeVoice.setGuideControls(guideControls);nativeVoice.setOutputText(outputText);nativeVoice.setOutputSpeaking(outputSpeaking);nativeVoice.setPaused(paused);nativeVoice.start();
                 });return;
             }
             try {
@@ -108,7 +109,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                     throw new SecurityException("Microphone permission missing");
                 org.json.JSONArray grammar=new org.json.JSONArray();
                 // Bundled Vosk is English-only; native aliases remain in CommandRegistry for a capable recognizer.
-                grammar.put("speed up");grammar.put("slow down");
+                grammar.put("features");grammar.put("feature");grammar.put("i got it");grammar.put("speed up");grammar.put("slow down");
                 grammar.put("open location");
                 grammar.put("save contact");grammar.put("add phone number");grammar.put("change phone number");grammar.put("oh");
                 for(String phrase:new String[]{"back to home","start reading","take snapshot","click photo","stop reading","open object detection mode","how to use","open camera","start camera","pause camera","close","stop detection","open reading mode","start reading mode","reading mode","open settings","open s o s","s o s call","s o s location","location","current location","my home address","set home location","emergency","emergency call","emergency location","cancel","cancel s o s","stop speaking","auto on","auto off","mute automatic alerts","mute alerts","enable automatic alerts","unmute alerts","describe surroundings","disable voice activation","set emergency number","plus","zero","one","two","three","four","five","six","seven","eight","nine","[unk]"})grammar.put(phrase);
@@ -133,10 +134,12 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                             main.post(() -> {
                                 if(!valid(token) || paused || utterance.delivered())return;
                                 AssistantCommand parsed=AssistantCommand.parse(command);
-                                if(command.equals("close") || !VoiceCommandPolicy.fast(parsed.kind) || !VoiceCommandPolicy.available(parsed.kind,readingControls)) {partialCandidate="";return;}
+                                boolean guideStop=guideControls && !readingControls && parsed.kind==AssistantCommand.Kind.GUIDE_STOP;
+                                if(command.equals("close") || !(VoiceCommandPolicy.fast(parsed.kind)||guideStop) || !VoiceCommandPolicy.available(parsed.kind,readingControls)) {partialCandidate="";return;}
                                 long now=android.os.SystemClock.elapsedRealtime();
                                 if(!command.equals(partialCandidate)){partialCandidate=command;partialSince=now;}
-                                boolean immediate=!interrupt.isEmpty() || parsed.kind==AssistantCommand.Kind.CANCEL;
+                                if(guideStop && now-partialSince<300)return;
+                                boolean immediate=!interrupt.isEmpty() || guideStop || parsed.kind==AssistantCommand.Kind.CANCEL;
                                 if(!immediate && now-partialSince<100)return;
                                 deliver(command,token,true);
                             });
