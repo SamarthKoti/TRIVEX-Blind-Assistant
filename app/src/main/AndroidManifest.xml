@@ -13,9 +13,10 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.camera" android:required="true" />
-    <!-- Internet supports map tiles and optional Camera Gemini context. YOLO and speech recognition remain offline. -->
+    <!-- English Vosk stays offline. Native recognition may use the installed system service online. -->
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
     <application
         android:allowBackup="false"

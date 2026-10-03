@@ -3,15 +3,23 @@ import java.util.*;
 
 /** Exact grammar; English control phrases are independent of spoken output language. */
 public final class AssistantCommand {
-    public enum Kind { NONE, GUIDE, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, OPEN_LOCATION, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, CONTACT, EDIT_CONTACT, ADD_PHONE_NUMBER, CHANGE_PHONE_NUMBER, SAVE_CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
+    public enum Kind { NONE, GUIDE, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, OPEN_LOCATION, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, SPEED_UP, SPEED_DOWN, CONTACT, EDIT_CONTACT, ADD_PHONE_NUMBER, CHANGE_PHONE_NUMBER, SAVE_CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
     public final Kind kind;
     public final String value;
     private AssistantCommand(Kind kind,String value) { this.kind=kind; this.value=value; }
     private static AssistantCommand of(Kind kind) { return new AssistantCommand(kind,""); }
     public static AssistantCommand parse(String raw) {
         if(raw==null) return of(Kind.NONE);
-        String s=raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
+        StringBuilder normalized=new StringBuilder();
+        boolean space=false;
+        for(char c:raw.toLowerCase(Locale.ROOT).toCharArray()) {
+            if(Character.isWhitespace(c)||Character.isSpaceChar(c)) { space=normalized.length()>0; }
+            else { if(space)normalized.append(' ');normalized.append(c);space=false; }
+        }
+        String s=CommandRegistry.canonical(normalized.toString());
         switch(s) {
+            case "speed up": return of(Kind.SPEED_UP);
+            case "slow down": return of(Kind.SPEED_DOWN);
             case "how to use": return of(Kind.GUIDE);
             case "open object detection mode": case "open camera": case "start camera": return of(Kind.CAMERA);
             case "pause camera": case "close": case "stop detection": return of(Kind.PAUSE);
@@ -66,6 +74,10 @@ public final class AssistantCommand {
         return of(Kind.NONE);
     }
     public static boolean isRate(float value) { return value==.75f || value==1f || value==1.25f || value==1.5f || value==2f; }
+    public static float relativeRate(float current,boolean faster) {
+        if(faster)return current<1f?1f:current<1.5f?1.5f:2f;
+        return current>1.5f?1.5f:current>1f?1f:.75f;
+    }
     public static String normalizeSpokenPhone(String raw) {
         if(raw==null)return "";
         String number=raw.toLowerCase(Locale.ROOT).trim();

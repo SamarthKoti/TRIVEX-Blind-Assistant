@@ -27,8 +27,12 @@ public final class SpeechOutput implements AutoCloseable {
     private final Runnable nextReading=() -> playReadingPart();
     private final AppPreferences preferences;
     public SpeechOutput(Context context, Listener listener) {
-        this.listener = listener;
         preferences = new AppPreferences(context);
+        this.listener = new Listener() {
+            public void onProblem(String message){listener.onProblem(org.blindassist.core.SpokenText.localize(preferences.language(),message));}
+            public void onSpoken(String text){listener.onSpoken(text);}
+            public void onActivity(boolean speaking){listener.onActivity(speaking);}
+        };
         engine = new TextToSpeech(context.getApplicationContext(), status -> main.post(() -> initialize(status)));
     }
     private void initialize(int status) {
@@ -37,9 +41,9 @@ public final class SpeechOutput implements AutoCloseable {
         initialized=true;
         List<Voice> voices = new ArrayList<>();
         if (engine.getVoices() != null) for (Voice voice : engine.getVoices())
-            if (!voice.isNetworkConnectionRequired() && preferences.language().equals(voice.getLocale().getLanguage())
+            if ((!"en".equals(preferences.language()) || !voice.isNetworkConnectionRequired()) && preferences.language().equals(voice.getLocale().getLanguage())
                 && (voice.getFeatures() == null || !voice.getFeatures().contains("notInstalled"))) voices.add(voice);
-        voices.sort(Comparator.comparingInt(Voice::getQuality).reversed().thenComparing(Voice::getName));
+        voices.sort(Comparator.comparing(Voice::isNetworkConnectionRequired).thenComparing(Comparator.comparingInt(Voice::getQuality).reversed()).thenComparing(Voice::getName));
         if (voices.isEmpty() || engine.setVoice(voices.get(0)) == TextToSpeech.ERROR) {
             listener.onProblem("Install an offline voice for " + preferences.language() + " in Android speech settings, or choose another language."); return;
         }
@@ -86,6 +90,7 @@ public final class SpeechOutput implements AutoCloseable {
         listener.onProblem(null);
     }
     public boolean speak(String text, AlertPriority priority, boolean requested) {
+        text=org.blindassist.core.SpokenText.localize(preferences.language(),text);
         if (closed || !ready || text == null || text.isEmpty()) return false;
         if (!requested && priority == AlertPriority.INFO && isSpeaking()) return false;
         String id = "observation-" + ++sequence;
@@ -156,6 +161,7 @@ public final class SpeechOutput implements AutoCloseable {
     }
     public int readingPosition() { return readingPosition.position(); }
     public void queueStatus(String text) {
+        text=org.blindassist.core.SpokenText.localize(preferences.language(),text);
         if(closed || !ready || text==null || text.isEmpty())return;
         String id="status-"+(++sequence);pending.put(id,text);listener.onActivity(true);
         if(engine.speak(text,TextToSpeech.QUEUE_ADD,null,id)==TextToSpeech.ERROR) { pending.remove(id);notifyIdle();listener.onProblem("Speech could not start."); }

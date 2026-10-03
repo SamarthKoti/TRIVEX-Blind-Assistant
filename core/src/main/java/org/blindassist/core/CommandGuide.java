@@ -36,18 +36,36 @@ public final class CommandGuide {
         add(list,"Turn off voice activation. Enable it again in Settings.","disable voice activation");
         for(String prefix:new String[]{"change the language to ","change language to "}) {
             for(String language:new String[]{"english","hindi","marathi","telugu"})add(list,"Change spoken output to "+language+".",prefix+language);
-            add(list,"Change spoken output to Kannada.",prefix+"three",prefix+"canada");
+            add(list,"Change spoken output to Kannada.",prefix+"kannada");
         }
         for(String speed:new String[]{"zero point seven five","one","one point two five","one point five","two"})
             add(list,"Set voice speed to "+speed+" times.","fix to "+speed,"fix to "+speed+" times","fix to "+speed+" x");
         add(list,"Save your trusted contact. Say the country code and number digit by digit.","set emergency number [phone number]");
         add(list,"Hear this command guide.","how to use");
+        add(list,"Increase voice speed one step.","speed up");
+        add(list,"Decrease voice speed one step.","slow down");
         ENTRIES=Collections.unmodifiableList(list);
     }
     private static void add(List<Entry> list,String purpose,String... commands) { for(String command:commands)list.add(new Entry(command,purpose)); }
     public static String spoken() {
         StringBuilder text=new StringBuilder("Here is the TRIVEX guide. Some commands have alternative phrases.\n");
         for(Entry entry:ENTRIES)text.append("Say ").append(entry.command.replace("[phone number]","followed by your phone number")).append(". ").append(entry.purpose).append('\n');
+        return text.toString();
+    }
+    public static List<Entry> entries(String language) {
+        if("en".equals(language))return ENTRIES;
+        List<Entry> entries=new ArrayList<>();
+        for(Map.Entry<String,String> phrase:CommandRegistry.phrases(language).entrySet()) {
+            for(Entry entry:ENTRIES)if(entry.command.equals(phrase.getValue())||entry.command.equals(phrase.getValue()+" [phone number]")) {
+                entries.add(new Entry(phrase.getKey(),SpokenText.localize(language,entry.purpose)));break;
+            }
+        }
+        return Collections.unmodifiableList(entries);
+    }
+    public static String spoken(String language) {
+        if("en".equals(language))return spoken();
+        StringBuilder text=new StringBuilder(LanguageText.choose(language,"TRIVEX guide.","यह ट्राइवेक्स का मार्गदर्शन है।","ಇದು ಟ್ರೈವೆಕ್ಸ್ ಮಾರ್ಗದರ್ಶಿ.","हे ट्रायवेक्सचे मार्गदर्शन आहे.","ఇది ట్రైవెక్స్ మార్గదర్శిని."));
+        for(Entry entry:entries(language))text.append('\n').append(entry.command).append(". ").append(entry.purpose);
         return text.toString();
     }
     private CommandGuide() {}

@@ -23,6 +23,9 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     }
     private final Context context;
     private final Listener listener;
+    private final android.content.SharedPreferences preferences;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener languageChanged;
+    private NativeVoiceActivator nativeVoice;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicLong generation = new AtomicLong();
@@ -61,36 +64,55 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     public void setOutputSpeaking(boolean speaking) {
         if(outputSpeaking && !speaking)outputHoldUntil=android.os.SystemClock.elapsedRealtime()+800;
         outputSpeaking=speaking;
+        if(nativeVoice!=null)nativeVoice.setOutputSpeaking(speaking);
         if(phoneGrammar)worker.execute(()->{if(readingService!=null)readingService.setPause(speaking);});
     }
-    public void setOutputText(String text) { outputText=text==null?"":text; }
+    public void setOutputText(String text) { outputText=text==null?"":text;if(nativeVoice!=null)nativeVoice.setOutputText(outputText); }
     private String lastPartial="";
     private long lastPartialTime;
     public void setReadingControls(boolean enabled) { readingControls=enabled; }
 
     public OfflineVoiceActivator(Context context, Listener listener) {
         this.context = context.getApplicationContext(); this.listener = listener;
+        preferences=this.context.getSharedPreferences("accessibility",Context.MODE_PRIVATE);
+        languageChanged=(data,key)->{if("language".equals(key))main.post(()->{if(requested&&!closed){setActive(false);setActive(true);}});};
+        preferences.registerOnSharedPreferenceChangeListener(languageChanged);
     }
     public void setActive(boolean active) {
         if (closed || active == requested) return;
         requested = active;
+        if(nativeVoice!=null){nativeVoice.close();nativeVoice=null;}
         utterance.clear();partialCandidate="";lastPartial="";lastPartialTime=0;
         phoneDictation.clear();phoneGrammar=false;if(phoneFinish!=null)main.removeCallbacks(phoneFinish);
         final long token = generation.incrementAndGet();
-        if (active) listener.onState("Preparing offline voice activation");
+        final String language=preferences.getString("language","en");
+        if (active) listener.onState(org.blindassist.core.SpokenText.localize(language,"Preparing voice activation."));
         worker.execute(() -> {
             releaseRecording();
             if (!active || !valid(token)) return;
+            if(!"en".equals(language)) {
+                main.post(()->{
+                    if(!valid(token)||!requested)return;
+                    nativeVoice=new NativeVoiceActivator(context,language,readingControls,new Listener() {
+                        public void onState(String value){if(valid(token))listener.onState(value);}
+                        public void onCommand(String value){if(valid(token)&&!paused)listener.onCommand(value);}
+                        public void onProblem(String value){if(valid(token)){setActive(false);listener.onProblem(value);}}
+                    });
+                    nativeVoice.setOutputText(outputText);nativeVoice.setOutputSpeaking(outputSpeaking);nativeVoice.setPaused(paused);nativeVoice.start();
+                });return;
+            }
             try {
                 if (model == null) model = new Model(StorageService.sync(context,"voice-model","voice"));
                 if (!valid(token)) return;
                 if (ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
                     throw new SecurityException("Microphone permission missing");
                 org.json.JSONArray grammar=new org.json.JSONArray();
+                // Bundled Vosk is English-only; native aliases remain in CommandRegistry for a capable recognizer.
+                grammar.put("speed up");grammar.put("slow down");
                 grammar.put("open location");
                 grammar.put("save contact");grammar.put("add phone number");grammar.put("change phone number");grammar.put("oh");
                 for(String phrase:new String[]{"back to home","start reading","take snapshot","click photo","stop reading","open object detection mode","how to use","open camera","start camera","pause camera","close","stop detection","open reading mode","start reading mode","reading mode","open settings","open s o s","s o s call","s o s location","location","current location","my home address","set home location","emergency","emergency call","emergency location","cancel","cancel s o s","stop speaking","auto on","auto off","mute automatic alerts","mute alerts","enable automatic alerts","unmute alerts","describe surroundings","disable voice activation","set emergency number","plus","zero","one","two","three","four","five","six","seven","eight","nine","[unk]"})grammar.put(phrase);
-                for(String language:new String[]{"english","hindi","kannada","canada","marathi","telugu","telgu","three"}) { grammar.put("change the language to "+language);grammar.put("change language to "+language); }
+                for(String languageName:new String[]{"english","hindi","kannada","canada","marathi","telugu","telgu","three"}) { grammar.put("change the language to "+languageName);grammar.put("change language to "+languageName); }
                 for(String speed:new String[]{"zero point seven five","one","one point two five","one point five","two"}) {
                     for(String suffix:new String[]{""," times"," x"," ex"})grammar.put("fix to "+speed+suffix);
                 }
@@ -210,6 +232,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     public void setPaused(boolean value) {
         if(closed || paused==value)return;
         paused=value;
+        if(nativeVoice!=null)nativeVoice.setPaused(value);
         worker.execute(() -> { if(service!=null) { service.setPause(value); if(!value)service.reset(); } if(readingService!=null)readingService.setPause(value); });
     }
     private void reportFailure(long token) {
@@ -225,6 +248,8 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     @Override public void close() {
         if (closed) return;
         closed = true; generation.incrementAndGet();
+        preferences.unregisterOnSharedPreferenceChangeListener(languageChanged);
+        if(nativeVoice!=null){nativeVoice.close();nativeVoice=null;}
         worker.execute(() -> {
             releaseRecording();
             if (model != null) { model.close(); model = null; }

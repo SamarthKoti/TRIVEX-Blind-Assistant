@@ -185,7 +185,7 @@ public final class MainActivity extends AppCompatActivity {
             @Override public void onState(String message) { if (!destroyed) voiceStatus.setText(message); }
             @Override public void onCommand(String command) { if (resumed && voiceEnabled) handleCommand(command); }
             @Override public void onProblem(String message) {
-                if (!destroyed) { voiceFailed = true; voiceError=message;voiceStatus.setText(message);render(); }
+                if (!destroyed) { voiceFailed = true; voiceError=message;voiceStatus.setText(message);render();if(speech!=null)speech.speak(message,AlertPriority.INFO,true); }
             }
         });
         voice.setRealtimeControls(true);
@@ -258,7 +258,7 @@ public final class MainActivity extends AppCompatActivity {
         languagePicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onNothingSelected(AdapterView<?> parent) {}
             public void onItemSelected(AdapterView<?> parent,View view,int position,long id) {
-                if(!options.language().equals(AppPreferences.CODES[position])) { options.language(AppPreferences.CODES[position]);speech.applyPreferences();narrator.reset(); }
+                if(!options.language().equals(AppPreferences.CODES[position])) { options.language(AppPreferences.CODES[position]);speech.applyPreferences();narrator.reset();voiceFailed=false;voiceError=null;guideDialog=null;reconcileVoice(); }
             }
         });
         speedPicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -294,7 +294,7 @@ public final class MainActivity extends AppCompatActivity {
             View content=getLayoutInflater().inflate(R.layout.panel_guide,new FrameLayout(this),false);
             content.setBackground(new org.blindassist.app.ui.AuroraDrawable());
             LinearLayout entries=content.findViewById(R.id.guideEntries);
-            for(CommandGuide.Entry entry:CommandGuide.ENTRIES) {
+            for(CommandGuide.Entry entry:CommandGuide.entries(options.language())) {
                 TextView command=new TextView(this);command.setText(entry.command);command.setTextSize(18);command.setTextColor(0xFFF7FBFF);
                 command.setTypeface(null,android.graphics.Typeface.BOLD);
                 command.setPadding(0,(int)(16*getResources().getDisplayMetrics().density),0,0);entries.addView(command);
@@ -323,7 +323,7 @@ public final class MainActivity extends AppCompatActivity {
         AssistantCommand command=AssistantCommand.parse(raw);
         switch(command.kind) {
             case BACK_HOME: dismissPanels();stopCamera();speech.stop();break;
-            case GUIDE: gemini.stop();speech.readDocument(CommandGuide.spoken());break;
+            case GUIDE: gemini.stop();speech.readDocument(CommandGuide.spoken(options.language()));break;
             case CAMERA: dismissPanels();requestCameraStart();break;
             case PAUSE: stopCamera();break;
             case READING: openReading();break;
@@ -339,8 +339,11 @@ public final class MainActivity extends AppCompatActivity {
             case CANCEL: stopService(new Intent(this,EmergencyLocationService.class));sos.cancel();speech.stop();break;
             case MUTE: if(!muted)muteButton.performClick();break;
             case UNMUTE: if(muted)muteButton.performClick();break;
-            case LANGUAGE: options.language(command.value); speech.applyPreferences(); narrator.reset(); languagePicker.setSelection(Arrays.asList(AppPreferences.CODES).indexOf(command.value));break;
+            case LANGUAGE: options.language(command.value); speech.applyPreferences(); narrator.reset(); voiceFailed=false;voiceError=null;guideDialog=null;languagePicker.setSelection(Arrays.asList(AppPreferences.CODES).indexOf(command.value));reconcileVoice();break;
             case SPEED: options.speed(Float.parseFloat(command.value)); speech.applyPreferences(); narrator.reset(); for(int i=0;i<AppPreferences.RATES.length;i++)if(AppPreferences.RATES[i]==options.speed())speedPicker.setSelection(i);break;
+            case SPEED_UP: case SPEED_DOWN:
+                handleCommand("fix to "+AssistantCommand.relativeRate(options.speed(),command.kind==AssistantCommand.Kind.SPEED_UP));
+                speech.speak("Voice speed "+options.speed()+" times.",AlertPriority.INFO,true);break;
             case CONTACT: contactInput.setText(command.value);saveContact(command.value);break;
             case SAVE_CONTACT: if(sosDialog.isShowing())saveContact(contactInput.getText().toString());break;
             case ADD_PHONE_NUMBER: case CHANGE_PHONE_NUMBER:

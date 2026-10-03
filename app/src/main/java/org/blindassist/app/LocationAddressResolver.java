@@ -9,13 +9,15 @@ import org.blindassist.core.LocationAddress;
 
 /** Android geocoder, with bounded UI waiting and stale-result cancellation. */
 final class LocationAddressResolver implements AutoCloseable {
-    private final Geocoder geocoder;
+    private Geocoder geocoder;
+    private final Context context;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private long generation;
     private boolean closed;
-    LocationAddressResolver(Context context) { geocoder=new Geocoder(context.getApplicationContext(),Locale.getDefault()); }
+    LocationAddressResolver(Context context) { this.context=context.getApplicationContext(); }
     void resolve(double latitude,double longitude,Consumer<String[]> callback) {
+        geocoder=new Geocoder(context,Locale.forLanguageTag(new AppPreferences(context).language()+"-IN"));
         cancel();final long token=generation;
         final boolean[] delivered={false};
         Consumer<List<Address>> result=addresses -> main.post(() -> {

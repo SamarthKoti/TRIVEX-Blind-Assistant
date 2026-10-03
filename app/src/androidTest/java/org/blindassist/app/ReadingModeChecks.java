@@ -16,13 +16,15 @@ public final class ReadingModeChecks extends Instrumentation {
     private boolean commandHealth;
     private boolean contactChecks;
     private boolean acousticChecks;
+    private boolean parserChecks;
+    private boolean nativeChecks;
     private final StringBuilder report=new StringBuilder();
     private TextReaderActivity activity;
     private MainActivity home;
     private SpeechOutput speech;
     private final String document="The first line has several clearly spoken words.\nThe second line continues in the correct order.\nThe final line finishes this short reading test.";
     private interface Check { void run() throws Exception; }
-    @Override public void onCreate(Bundle args){super.onCreate(args);commandHealth=args!=null&&"true".equals(args.getString("commandHealth"));contactChecks=args!=null&&"true".equals(args.getString("contactChecks"));acousticChecks=args!=null&&"true".equals(args.getString("acousticChecks"));start();}
+    @Override public void onCreate(Bundle args){super.onCreate(args);nativeChecks=args!=null&&"true".equals(args.getString("nativeChecks"));parserChecks=args!=null&&"true".equals(args.getString("parserChecks"));commandHealth=args!=null&&"true".equals(args.getString("commandHealth"));contactChecks=args!=null&&"true".equals(args.getString("contactChecks"));acousticChecks=args!=null&&"true".equals(args.getString("acousticChecks"));start();}
     private void require(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     private void test(String name,Check check){
         try{check.run();passed++;report.append("PASS ");}catch(Exception|AssertionError e){failed++;report.append("FAIL ").append(e).append(" ");}
@@ -80,6 +82,20 @@ public final class ReadingModeChecks extends Instrumentation {
         require(error[0]==null&&result[0].replaceAll("\\s+"," ").equals(text.replaceAll("\\s+"," ")),"OCR start/order/end mismatch");
     }
     @Override public void onStart(){
+        if(nativeChecks){new NativeLanguageChecks(this).run();return;}
+        if(parserChecks) {
+            for(String language:new String[]{"hi","kn","mr","te"})
+                for(java.util.Map.Entry<String,String> entry:CommandRegistry.phrases(language).entrySet())
+                    test("Android parser: "+language+" "+entry.getValue(),()->{
+                        String suffix=entry.getValue().equals("set emergency number")?" +919876543210":"";
+                        AssistantCommand actual=AssistantCommand.parse("\u00a0"+entry.getKey()+suffix+"\t");
+                        AssistantCommand expected=AssistantCommand.parse(entry.getValue()+suffix);
+                        require(actual.kind==expected.kind&&actual.value.equals(expected.value),"Mapping mismatch");
+                    });
+            test("Android English whitespace",()->require(AssistantCommand.parse("\t open\u00a0camera \n").kind==AssistantCommand.Kind.CAMERA,"Whitespace mismatch"));
+            Bundle result=new Bundle();result.putString("stream",report+"Passed: "+passed+" Failed: "+failed+"\n");
+            finish(failed==0?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);return;
+        }
         if(acousticChecks){new AcousticCommandChecks(this).run();return;}
         if(contactChecks){new ContactChecks(this).run();return;}
         if(commandHealth){new CommandHealthChecks(this).run();return;}
