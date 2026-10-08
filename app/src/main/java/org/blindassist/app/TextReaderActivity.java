@@ -181,6 +181,7 @@ public final class TextReaderActivity extends AppCompatActivity {
     private void startReading() {
         if(speech.isReading())return;
         guidanceEnabled=true;
+        if(snapshotRequested){readWhenReady=false;show("Recognizing text");return;}
         if(source==Source.SNAPSHOT&&!snapshotRequested&&detectedText.isEmpty()&&speech.readingText().isEmpty()){
             readWhenReady=false;guide("Snapshot has no readable text. Take another snapshot.");return;
         }
@@ -293,6 +294,20 @@ public final class TextReaderActivity extends AppCompatActivity {
                                 if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","Capture + OCR ms="+(SystemClock.elapsedRealtime()-scanStarted));
                                 if(snapshot || !snapshotRequested) {
                                     if(snapshot)snapshotRequested=false;
+                                    if(snapshot){
+                                        readWhenReady=false;
+                                        if(error!=null||recognized.trim().isEmpty()){
+                                            detectedText="";speech.stop();text.setText("");
+                                            guide(error==null?"Snapshot has no readable text. Take another snapshot.":"Reading failed. Try clearer text.");
+                                        }else{
+                                            detectedText=recognized;speech.restoreReading(detectedText,0);text.setText(detectedText);
+                                            if(recognizer.boundary()!=ReadingContent.Boundary.COMPLETE_ENOUGH)
+                                                speech.queueStatus("Part of the text may be outside the image.");
+                                            show("Snapshot ready. Say start reading.");
+                                            speech.queueStatus("Snapshot ready. Say start reading.");
+                                        }
+                                        complete(deadline,request);return;
+                                    }
                                     if (error==null) {
                                         String verified=snapshot?recognized:stability.accept(recognized);
                                         if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","OCR chars="+recognized.length()+" verified="+(snapshot||stability.verified())+" partial="+(!snapshot&&stability.partial())+" boundary="+recognizer.boundary()+" waiting="+readWhenReady);

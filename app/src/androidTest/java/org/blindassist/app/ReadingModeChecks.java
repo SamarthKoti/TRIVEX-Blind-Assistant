@@ -98,6 +98,11 @@ public final class ReadingModeChecks extends Instrumentation {
                 command("stop reading");report.append("Live TTS range, stop and resume verified; offset=").append(liveOffset).append('\n');
                 ui(()->activity.findViewById(R.id.readerCapture).performClick());SystemClock.sleep(12000);
                 ui(()->report.append("Snapshot chars=").append(((String)field(activity,"detectedText")).length()).append(" status=").append(((TextView)field(activity,"status")).getText()).append('\n'));
+                require(!speech.isReading(),"Snapshot automatically started document speech");
+                require(speech.readingPosition()==0,"New snapshot did not reset position");
+                require(speech.readingText().equals(field(activity,"detectedText")),"Snapshot source not stored");
+                require(!speech.readingText().isEmpty(),"Snapshot empty");
+                ui(()->require(((TextView)field(activity,"status")).getText().toString().equals("Snapshot ready. Say start reading."),"Snapshot not ready"));
                 command("start reading");SystemClock.sleep(1500);report.append("Reading active=").append(speech.isReading()).append('\n');
                 command("stop reading");report.append("Stopped=").append(!speech.isReading()).append(" offset=").append(speech.readingPosition()).append('\n');
             }catch(Exception|AssertionError e){report.append("Probe error=").append(e).append('\n');}
