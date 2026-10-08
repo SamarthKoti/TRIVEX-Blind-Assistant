@@ -127,9 +127,11 @@ public final class MainActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        motionMonitor=new org.blindassist.app.vision.MotionMonitor(this);
         gemini=new GeminiCamera(BuildConfig.GEMINI_API_KEY,(text,capturedAt,token) -> main.post(() -> {
             long now=SystemClock.elapsedRealtime();
             if(cameraContextActive() && !muted && token==gemini.session()
+                && now-lastLocalGuidance>8000
                 && CameraContextSpeech.eligible(text,capturedAt,now,lastGeminiText,lastGeminiSpeech)
                 && !speech.isSpeaking() && speech.speak(now-capturedAt>8000 ? earlierViewPrefix()+text : text,AlertPriority.INFO,false)) {
                 lastGeminiSpeech=now; lastGeminiText=text; narrator.accept(now);
@@ -184,6 +186,7 @@ public final class MainActivity extends AppCompatActivity {
         voice = new OfflineVoiceActivator(this,new OfflineVoiceActivator.Listener() {
             @Override public void onState(String message) { if (!destroyed) voiceStatus.setText(message); }
             @Override public void onCommand(String command) { if (resumed && voiceEnabled) handleCommand(command); }
+            @Override public void onFeedback(String message) { if(resumed && voiceEnabled){voiceStatus.setText(message);speech.speak(message,AlertPriority.INFO,true);} }
             @Override public void onProblem(String message) {
                 if (!destroyed) { voiceFailed = true; voiceError=message;voiceStatus.setText(message);render();if(speech!=null)speech.speak(message,AlertPriority.INFO,true); }
             }
@@ -453,6 +456,7 @@ public final class MainActivity extends AppCompatActivity {
     private void startCamera() {
         if (detector == null || !cameraGranted() || running || starting || destroyed || !resumed) return;
         pendingStart = false;
+        motionMonitor.start();
         starting = true; status = "Starting camera"; cameraError = null;
         reconcileVoice();
         awareness.reset(); narrator.reset();
@@ -477,6 +481,7 @@ public final class MainActivity extends AppCompatActivity {
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build();
                 pipeline.setAnalyzer(executor, new CameraAnalyzer(currentDetector, new CameraAnalyzer.Listener() {
+                    @Override public void onQuality(FrameQuality quality,long capturedAt) { main.post(()->{if(session==generation){sceneQuality=quality;qualityAt=capturedAt;}}); }
                     @Override public void onFrame(android.graphics.Bitmap frame, long capturedAt) {
                         if(session==generation && SystemClock.elapsedRealtime()-capturedAt<=1000)gemini.offer(frame);
                     }
@@ -530,7 +535,9 @@ public final class MainActivity extends AppCompatActivity {
         long now = SystemClock.elapsedRealtime();
         processingMs = now - admittedAt; inferenceMs = timeMs;
         if (processingMs < 0 || processingMs > 1000) {
-            currentObjects.clear(); awareness.reset(); objects = "Waiting for a fresh observation";
+            currentObjects.clear(); awareness.reset(); perception.reset(); sceneQuality=null; objects = "Waiting for a fresh observation";
+            String warning=navigation.evaluate(null,now,cameraContextActive());
+            if(!muted&&!warning.isEmpty()&&speech.speak(warning,AlertPriority.CAUTION,false))lastLocalGuidance=now;
             status = "Processing is too slow for current observations"; render(); return;
         }
         lastResult = now;
@@ -551,16 +558,29 @@ public final class MainActivity extends AppCompatActivity {
         objects = text.length() == 0 ? "No current observations" : text.toString();
         status = "Observing your surroundings";
         render();
-        // Camera narration is exclusively Gemini; local YOLO results stay visual only.
+        SceneState scene=perception.update(frame.objects,qualityAt==admittedAt&&!motionMonitor.moving()?sceneQuality:null,admittedAt,now);
+        if(cameraContextActive()&&!muted){
+            String guidance=navigation.evaluate(scene,now,true);
+            if(!guidance.isEmpty()&&speech.speak(guidance,AlertPriority.CAUTION,false))lastLocalGuidance=now;
+            else if(now-lastLocalGuidance>8000&&now-lastGeminiSpeech>10000&&frame.announcement!=null)
+                { for(TrackedObject object:frame.objects)if(object.id==frame.announcement.trackId){speech.speak(LanguageText.object(options.language(),object.detection.label,object.direction),AlertPriority.INFO,false);break;} }
+        }
     }
+    private final ScenePerceptionEngine perception=new ScenePerceptionEngine();
+    private final NavigationGuidance navigation=new NavigationGuidance();
+    private FrameQuality sceneQuality;
+    private org.blindassist.app.vision.MotionMonitor motionMonitor;
+    private long qualityAt,lastLocalGuidance;
     private void describe() {
         if(running)gemini.requestDescription();
-        else speech.speak("Detection is paused. Open camera first.",AlertPriority.INFO,true);
+        else { dismissPanels(); requestCameraStart(); }
     }
     private void stopCamera() {
+        if(motionMonitor!=null)motionMonitor.close();
         if(gemini!=null)gemini.stop();
         lastGeminiSpeech=0; lastGeminiText="";
         generation++; starting = false; running = false; pendingStart = false;
+        perception.reset();navigation.reset();sceneQuality=null;qualityAt=0;lastLocalGuidance=0;
         if (analysis != null) { analysis.clearAnalyzer(); if(cameraProvider!=null)cameraProvider.unbind(analysis); analysis = null; }
         if(cameraProvider!=null && boundPreview!=null)cameraProvider.unbind(boundPreview);
         boundPreview=null;

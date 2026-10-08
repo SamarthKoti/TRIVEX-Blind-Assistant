@@ -140,7 +140,7 @@ public final class SpeechOutput implements AutoCloseable {
         if(!reading || !resumable || closed || readingId!=null)return;
         String document=readingPosition.text();partStart=readingPosition.position();
         if(partStart>=document.length()){reading=false;return;}
-        int end=Math.min(document.length(),partStart+180);
+        int end=Math.min(document.length(),partStart+80);
         int newline=document.indexOf('\n',partStart);
         if(newline>=partStart && newline<end)end=newline+1;
         else if(end<document.length()) {
@@ -160,6 +160,16 @@ public final class SpeechOutput implements AutoCloseable {
         if(engine!=null)engine.stop();listener.onActivity(false);
     }
     public int readingPosition() { return readingPosition.position(); }
+    public String readingText(){return readingPosition.text();}
+    public void restoreReading(String text,int offset){pauseDocument();readingPosition.restore(text,offset);resumable=!readingPosition.text().isEmpty();}
+    public boolean prepareReading(String text){
+        if(reading)return false;
+        // A paused document owns its cursor. Camera movement must not replace it.
+        if(readingPosition.position()>0&&!readingPosition.complete())return false;
+        if(!readingPosition.text().isEmpty()&&!org.blindassist.core.ReadingPosition.samePage(readingPosition.text(),text)){stop();readingPosition.restore(text,0);resumable=true;return true;}
+        return false;
+    }
+    public void applyReadingPreferences(){String text=readingPosition.text();int offset=readingPosition.position();applyPreferences();restoreReading(text,offset);}
     public void queueStatus(String text) {
         text=org.blindassist.core.SpokenText.localize(preferences.language(),text);
         if(closed || !ready || text==null || text.isEmpty())return;

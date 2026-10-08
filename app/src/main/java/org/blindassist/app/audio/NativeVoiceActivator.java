@@ -28,7 +28,7 @@ final class NativeVoiceActivator implements AutoCloseable {
     void start() {
         if(!SpeechRecognizer.isRecognitionAvailable(context)) { problem("Native voice recognition unavailable. Check Android speech services.");return; }
         try {
-            recognizer=SpeechRecognizer.createSpeechRecognizer(context);
+            recognizer=!useDefaultService&&Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(context)?SpeechRecognizer.createOnDeviceSpeechRecognizer(context):SpeechRecognizer.createSpeechRecognizer(context);
             if(Build.VERSION.SDK_INT>=33) {
                 recognizer.checkRecognitionSupport(intent(),context.getMainExecutor(),new RecognitionSupportCallback() {
                     @Override public void onSupportResult(RecognitionSupport support) {
@@ -50,7 +50,7 @@ final class NativeVoiceActivator implements AutoCloseable {
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
     }
-    private boolean listening;
+    private boolean listening,useDefaultService;
     private void listen() {
         main.removeCallbacks(retry);
         if(closed||paused||recognizer==null||listening||(phoneInput&&speaking))return;
@@ -68,6 +68,7 @@ final class NativeVoiceActivator implements AutoCloseable {
             @Override public void onError(int code) {
                 if(!valid())return;listening=false;main.removeCallbacks(timeout);
                 if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexNativeVoice","Recognition "+language+" error="+code);
+                if((code==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||code==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) && !useDefaultService && Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) { useDefaultService=true;attempt++;recognizer.destroy();recognizer=null;start();return; }
                 if(code==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||code==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) { problem("Selected speech language unavailable. Check Android speech services.");return; }
                 if(code==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS){problem("Microphone permission missing");return;}
                 if(code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){schedule(350);return;}
@@ -79,13 +80,15 @@ final class NativeVoiceActivator implements AutoCloseable {
         catch(RuntimeException error){listening=false;problem("Native voice recognition unavailable. Check Android speech services.");}
     }
     private void accept(Bundle results,boolean partial) {
-        if(closed||paused||delivered)return;
+        if(closed||paused)return;
         ArrayList<String> texts=results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         if(texts==null||texts.isEmpty())return;
         String raw=CommandRegistry.normalize(texts.get(0));
         String command=CommandRegistry.nativeCanonical(raw,language);
         if(guideControls && command.isEmpty())command=GuideVoiceControl.command(raw,language);
         AssistantCommand.Kind kind=AssistantCommand.parse(command).kind;
+        if(delivered&&!(reader&&ReadingVoiceControl.canInterruptPending(command,lastCommand)))return;
+        if(reader&&ReadingVoiceControl.echo(command,output,speaking||SystemClock.elapsedRealtime()<echoUntil))return;
         boolean interruption=kind==AssistantCommand.Kind.GUIDE_STOP||kind==AssistantCommand.Kind.STOP_READING||kind==AssistantCommand.Kind.CANCEL||kind==AssistantCommand.Kind.BACK_HOME;
         if(partial && kind==AssistantCommand.Kind.GUIDE_STOP) {
             if(!guideControls||reader)return;
@@ -101,6 +104,7 @@ final class NativeVoiceActivator implements AutoCloseable {
             digits+=number.replaceAll("[ ()-]","");
             main.removeCallbacks(phoneTimeout);main.postDelayed(phoneTimeout,AssistantCommand.normalizePhone(digits).isEmpty()?15000:2500);return;
         }
+        if(kind==AssistantCommand.Kind.NONE && !partial && !echo && !phoneInput) { delivered=true;listener.onUnrecognized(raw);return; }
         if(!VoiceCommandPolicy.available(kind,reader))return;
         if((kind==AssistantCommand.Kind.EMERGENCY||kind==AssistantCommand.Kind.CALL||kind==AssistantCommand.Kind.LOCATION||kind==AssistantCommand.Kind.CONTACT||kind==AssistantCommand.Kind.SAVE_CONTACT)&&score<.75f)return;
         long now=SystemClock.elapsedRealtime();

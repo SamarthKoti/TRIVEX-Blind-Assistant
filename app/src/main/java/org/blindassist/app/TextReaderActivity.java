@@ -30,15 +30,18 @@ public final class TextReaderActivity extends AppCompatActivity {
     private TextView status, text;
     private MaterialButton capture;
     private ProcessCameraProvider provider;
+    private final java.util.concurrent.ExecutorService captureWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private ImageCapture imageCapture;
     private Preview boundPreview;
     private OfflineTextReader recognizer;
+    private org.blindassist.app.vision.MotionMonitor motionMonitor;
     private OfflineVoiceActivator voice;
     private AppPreferences preferences;
     private boolean autoReading=true;
     private enum Source { LIVE_VIDEO, SNAPSHOT }
     private Source source=Source.LIVE_VIDEO;
     private boolean snapshotRequested, readWhenReady;
+    private boolean guidanceEnabled=true;
     private String detectedText="";
     private final ReadingStability stability=new ReadingStability();
     private android.widget.ImageView snapshotImage;
@@ -53,7 +56,15 @@ public final class TextReaderActivity extends AppCompatActivity {
     private SpeechOutput speech;
     private boolean active, destroyed, busy, recognizing;
     private boolean binding;
-    private long generation;
+    private long generation,busyRequest;
+    private String lastGuidance="";private long guidanceAt;
+    private void guide(String message){
+        show(message);
+        // Display command hints, but do not recite executable phrases into the microphone.
+        String spoken=message.equals("Document ready. Say start reading.")?"Text is ready for reading.":message.equals("Some lines are unclear. Take a snapshot.")?"Some lines are unclear.":message.equals("Snapshot has no readable text. Take another snapshot.")?"No readable text in the photo.":message;
+        long now=SystemClock.elapsedRealtime();
+        if(guidanceEnabled&&!speech.isReading()&&!speech.isSpeaking()&&(!message.equals(lastGuidance)||now-guidanceAt>15000)&&now-guidanceAt>4000){if(speech.speak(spoken,AlertPriority.INFO,false)){lastGuidance=message;guidanceAt=now;}}
+    }
     private final ActivityResultLauncher<String> permission = registerForActivityResult(
         new ActivityResultContracts.RequestPermission(), granted -> {
             if (granted && active) bindCamera();
@@ -90,15 +101,23 @@ public final class TextReaderActivity extends AppCompatActivity {
         if(!detectedText.isEmpty())text.setText(detectedText);
         capture = findViewById(R.id.readerCapture); capture.setEnabled(false);
         preferences=new AppPreferences(this);
+        motionMonitor=new org.blindassist.app.vision.MotionMonitor(this);
         recognizer = new OfflineTextReader(this);
         voice=new OfflineVoiceActivator(this,new OfflineVoiceActivator.Listener() {
             @Override public void onState(String message) { }
             @Override public void onProblem(String message) { show(message); }
             @Override public void onCommand(String command) {
                 AssistantCommand parsed=AssistantCommand.parse(command);
+                if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","Reader command="+parsed.kind);
                 if(speech.isSpeaking() && parsed.kind!=AssistantCommand.Kind.STOP_READING
+                    && parsed.kind!=AssistantCommand.Kind.CANCEL
+                    && parsed.kind!=AssistantCommand.Kind.SPEED && parsed.kind!=AssistantCommand.Kind.SPEED_UP && parsed.kind!=AssistantCommand.Kind.SPEED_DOWN
                     && parsed.kind!=AssistantCommand.Kind.BACK_HOME && parsed.kind!=AssistantCommand.Kind.SNAPSHOT && parsed.kind!=AssistantCommand.Kind.START_READING)return;
                 if(parsed.kind==AssistantCommand.Kind.STOP_READING_MODE)return;
+                if(parsed.kind==AssistantCommand.Kind.SPEED||parsed.kind==AssistantCommand.Kind.SPEED_UP||parsed.kind==AssistantCommand.Kind.SPEED_DOWN){
+                    float current=preferences.speed();float rate=parsed.kind==AssistantCommand.Kind.SPEED?Float.parseFloat(parsed.value):AssistantCommand.relativeRate(current,parsed.kind==AssistantCommand.Kind.SPEED_UP);
+                    preferences.speed(rate);speech.applyReadingPreferences();speech.speak("Speech speed changed.",AlertPriority.INFO,true);return;
+                }
                 if(parsed.kind==AssistantCommand.Kind.BACK_HOME) {
                     backToHome();
                 } else if(parsed.kind==AssistantCommand.Kind.STOP_READING || parsed.kind==AssistantCommand.Kind.CANCEL) {
@@ -122,6 +141,7 @@ public final class TextReaderActivity extends AppCompatActivity {
             @Override public void onSpoken(String value) { if(voice!=null)voice.setOutputText(value); }
             @Override public void onActivity(boolean speaking) { if(voice!=null){voice.setPaused(false);voice.setOutputSpeaking(speaking);} }
         });
+        if(state!=null)speech.restoreReading(state.getString("readingDocument",""),state.getInt("readingOffset",0));
         capture.setOnClickListener(v -> takeSnapshot());
         findViewById(R.id.readerStart).setOnClickListener(v -> startReading());
         findViewById(R.id.readerStop).setOnClickListener(v -> stopReading());
@@ -129,7 +149,7 @@ public final class TextReaderActivity extends AppCompatActivity {
     }
 
     @Override protected void onStart() {
-        super.onStart(); active = true;
+        super.onStart(); active = true;motionMonitor.start();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
             { if(autoReading)bindCamera(); }
@@ -140,6 +160,7 @@ public final class TextReaderActivity extends AppCompatActivity {
     }
     private void backToHome() { leaveReader(null); }
     private void leaveReader(String command) {
+        if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","Reader exit="+(command==null?"HOME_BUTTON_OR_COMMAND":AssistantCommand.parse(command).kind));
         stopReading();speech.stop();autoReading=false;generation++;binding=false;
         detectedText="";stability.clear();snapshotRequested=false;
         main.removeCallbacks(autoScan);recognizer.cancel();voice.setActive(false);
@@ -153,13 +174,17 @@ public final class TextReaderActivity extends AppCompatActivity {
         }));
     }
     private void stopReading() {
-        readWhenReady=false;
+        readWhenReady=false;guidanceEnabled=false;
         speech.pauseDocument();
         show("Reading paused. Say start reading to resume.");
     }
     private void startReading() {
         if(speech.isReading())return;
-        if((detectedText.isEmpty() && speech.readingPosition()==0) || snapshotRequested) {
+        guidanceEnabled=true;
+        if(source==Source.SNAPSHOT&&!snapshotRequested&&detectedText.isEmpty()&&speech.readingText().isEmpty()){
+            readWhenReady=false;guide("Snapshot has no readable text. Take another snapshot.");return;
+        }
+        if((detectedText.isEmpty() && speech.readingText().isEmpty()) || snapshotRequested) {
             readWhenReady=true;
             show("Waiting for readable text.");
         } else {
@@ -170,12 +195,14 @@ public final class TextReaderActivity extends AppCompatActivity {
     private void takeSnapshot() {
         if(imageCapture==null || snapshotRequested)return;
         stopReading();speech.stop();
+        guidanceEnabled=true;
         snapshotRequested=true;capture.setEnabled(false);
         main.removeCallbacks(autoScan);
         // Let the single in-flight capture finish; its live result is ignored.
         if(!busy)captureText();
     }
     @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("readingDocument",speech.readingText());state.putInt("readingOffset",speech.readingPosition());
         state.putString("source",source.name());
         state.putString("detectedText",detectedText);
         super.onSaveInstanceState(state);
@@ -211,28 +238,43 @@ public final class TextReaderActivity extends AppCompatActivity {
 
     private void captureText() {
         if (!active || destroyed || !autoReading || busy || imageCapture == null) return;
+        // Motion alone does not make a frame unreadable. Let image quality and OCR
+        // agreement decide; otherwise normal hand movement can starve live OCR.
         busy = true; capture.setEnabled(!snapshotRequested);
         final boolean snapshot=snapshotRequested;
         final long scanStarted=SystemClock.elapsedRealtime();
-        final long request = ++generation;
+        final long request = ++generation;busyRequest=request;
         show("Scanning text. Hold still.");
         Runnable deadline = () -> {
             if (active && request == generation && busy) {
                 generation++; recognizer.cancel(); snapshotRequested=false;
-                show("Reading took too long. Say open reading mode to retry.");
+                guide("Reading took too long. Hold steady and try again.");
+                recognizer.whenIdle(()->complete(null,request));
             }
         };
         main.postDelayed(deadline,15000);
         imageCapture.takePicture(ContextCompat.getMainExecutor(this), new ImageCapture.OnImageCapturedCallback() {
             @Override public void onCaptureSuccess(@NonNull ImageProxy image) {
                 if (!active || destroyed || request != generation) {
-                    image.close(); complete(deadline); return;
+                    image.close(); complete(deadline,request); return;
                 }
-                Bitmap bitmap;
                 int rotation = image.getImageInfo().getRotationDegrees();
-                try { bitmap = image.toBitmap(); }
-                catch (Exception error) { image.close(); fail(request,deadline); return; }
-                image.close();
+                final long capturedAt=SystemClock.elapsedRealtime();
+                captureWorker.execute(()->{
+                    Bitmap converted;
+                    try{converted=image.toBitmap();}catch(Exception error){image.close();main.post(()->fail(request,deadline));return;}
+                    image.close();
+                    if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","Capture stages snapshot="+snapshot+" captureMs="+(capturedAt-scanStarted)+" conversionMs="+(SystemClock.elapsedRealtime()-capturedAt)+" size="+converted.getWidth()+"x"+converted.getHeight()+" rotation="+rotation);
+                    main.post(()->{
+                        if(!active||destroyed||request!=generation){converted.recycle();complete(deadline,request);return;}
+                        processCaptured(converted,rotation,snapshot,request,deadline,scanStarted);
+                    });
+                });
+            }
+            @Override public void onError(@NonNull ImageCaptureException error) { fail(request,deadline); }
+        });
+    }
+    private void processCaptured(Bitmap bitmap,int rotation,boolean snapshot,long request,Runnable deadline,long scanStarted){
                 if(snapshot) {
                     source=Source.SNAPSHOT; detectedText=""; text.setText("");
                     snapshotImage.setImageDrawable(null);
@@ -245,44 +287,55 @@ public final class TextReaderActivity extends AppCompatActivity {
                 }
                 show("Recognizing text"); recognizing = true;
                 try {
-                    recognizer.process(bitmap,rotation,preferences.language(), (recognized,error) -> {
+                    recognizer.process(bitmap,rotation,preferences.language(),snapshot, (recognized,error) -> {
                             bitmap.recycle(); recognizing = false;
                             if (active && !destroyed && autoReading && request == generation) {
                                 if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","Capture + OCR ms="+(SystemClock.elapsedRealtime()-scanStarted));
                                 if(snapshot || !snapshotRequested) {
                                     if(snapshot)snapshotRequested=false;
                                     if (error==null) {
-                                        detectedText=snapshot ? recognized : stability.accept(recognized);
+                                        String verified=snapshot?recognized:stability.accept(recognized);
+                                        if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","OCR chars="+recognized.length()+" verified="+(snapshot||stability.verified())+" partial="+(!snapshot&&stability.partial())+" boundary="+recognizer.boundary()+" waiting="+readWhenReady);
+                                        if(!snapshot&&!stability.verified()){guide(recognized.isEmpty()?"Text is not clear. Adjust the phone and try again.":"Some lines are unclear. Take a snapshot.");complete(deadline,request);return;}
+                                        // Pin the exact verified source, including before the first spoken word.
+                                        // A paused source never follows live-camera changes.
+                                        boolean different=!ReadingPosition.samePage(detectedText,verified);
+                                        boolean finished=speech.readingPosition()>=speech.readingText().length();
+                                        if(!speech.isReading()&&(detectedText.isEmpty()||(different&&guidanceEnabled&&(finished||speech.readingPosition()==0)))){
+                                            detectedText=verified;speech.restoreReading(detectedText,0);
+                                        }
                                         text.setText(detectedText.isEmpty() ? "Hold steady for readable text" : detectedText);
-                                        show(source==Source.SNAPSHOT ? "Snapshot ready. Say start reading." : "Live text. Say start reading.");
+                                        if(recognizer.boundary()!=ReadingContent.Boundary.COMPLETE_ENOUGH)guide(ReadingContent.guidance(recognizer.boundary()));
+                                        else if(!snapshot&&stability.partial())guide("Some lines are unclear. Take a snapshot.");
+                                        else if(!recognizer.alignment().isEmpty())guide(recognizer.alignment());
+                                        else if(!detectedText.isEmpty())guide("Document ready. Say start reading.");
+                                        else guide("Text is not clear. Adjust the phone and try again.");
                                         if(readWhenReady && !detectedText.isEmpty()) {
                                             readWhenReady=false; speech.readResumableDocument(detectedText);
                                         }
-                                    } else show("Reading failed. Try clearer text.");
+                                    } else { stability.accept("");guide(error instanceof OfflineTextReader.QualityException?error.getMessage():"Reading failed. Try clearer text."); }
                                 }
                             }
-                            complete(deadline);
+                            complete(deadline,request);
                         });
                 } catch (Exception error) {
                     bitmap.recycle(); recognizing = false; fail(request,deadline);
                 }
-            }
-            @Override public void onError(@NonNull ImageCaptureException error) { fail(request,deadline); }
-        });
     }
 
     private void fail(long request, Runnable deadline) {
         if (active && request == generation) { snapshotRequested=false; show("Could not capture or read text. Try again."); }
-        complete(deadline);
+        complete(deadline,request);
     }
-    private void complete(Runnable deadline) {
-        main.removeCallbacks(deadline); busy = false;
+    private void complete(Runnable deadline,long request) {
+        if(deadline!=null)main.removeCallbacks(deadline);if(request!=busyRequest)return; busy = false;
         if (destroyed) { if (recognizer != null) { recognizer.close(); recognizer = null; } }
         else capture.setEnabled(active && imageCapture != null && !snapshotRequested);
         if(active && autoReading && (source==Source.LIVE_VIDEO || snapshotRequested)) { main.removeCallbacks(autoScan); main.postDelayed(autoScan,snapshotRequested?0:300); }
     }
-    private void show(String message) { if (!destroyed && status != null) status.setText(message); }
+    private void show(String message) { if (!destroyed && status != null) status.setText(SpokenText.localize(preferences==null?"en":preferences.language(),message)); }
     @Override protected void onStop() {
+        motionMonitor.close();
         readWhenReady=false; snapshotRequested=false; stability.clear(); if(source==Source.LIVE_VIDEO)detectedText=""; active = false; binding=false; generation++; speech.pauseDocument();recognizer.cancel(); main.removeCallbacksAndMessages(null);
         if(voice!=null)voice.setActive(false);
         capture.setEnabled(false);
@@ -291,7 +344,7 @@ public final class TextReaderActivity extends AppCompatActivity {
         super.onStop();
     }
     @Override protected void onDestroy() {
-        destroyed = true; speech.close();
+        destroyed = true; captureWorker.shutdown();speech.close();
         if(frozenImage!=null){snapshotImage.setImageDrawable(null);frozenImage.recycle();frozenImage=null;}
         if(voice!=null)voice.close();
         // A pending recognition owns its bitmap until its task completes.

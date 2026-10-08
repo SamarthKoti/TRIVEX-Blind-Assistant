@@ -17,7 +17,9 @@ public final class CameraAnalyzer implements ImageAnalysis.Analyzer {
         void onError(Exception error);
         /** Borrowed upright bitmap; optional consumers must copy before returning. */
         default void onFrame(Bitmap frame, long capturedAt) { }
+        default void onQuality(org.blindassist.core.FrameQuality quality,long capturedAt) { }
     }
+    private final FrameQualitySampler quality=new FrameQualitySampler();
     private final YoloDetector detector;
     private final Listener listener;
     private long lastStart = -1, lastSensorTimestamp = Long.MIN_VALUE;
@@ -39,6 +41,7 @@ public final class CameraAnalyzer implements ImageAnalysis.Analyzer {
                 Matrix matrix = new Matrix(); matrix.postRotate(rotation);
                 upright = Bitmap.createBitmap(original,0,0,original.getWidth(),original.getHeight(),matrix,true);
             }
+            listener.onQuality(quality.sample(upright),now);
             // Offer a fresh frame before synchronous YOLO can age it beyond the admission limit.
             try { listener.onFrame(upright, now); }
             catch (RuntimeException error) {

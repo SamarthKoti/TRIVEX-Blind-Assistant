@@ -20,12 +20,20 @@ public final class OfflineVoiceActivator implements AutoCloseable {
         void onState(String message);
         void onCommand(String command);
         void onProblem(String message);
+        default void onUnrecognized(String text) {}
+        default void onFeedback(String message) { onState(message); }
     }
     private final Context context;
     private final Listener listener;
     private final android.content.SharedPreferences preferences;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener languageChanged;
     private NativeVoiceActivator nativeVoice;
+    private EnglishSemanticCapture englishCapture;
+    private boolean englishFallback;
+    private long lastFallback;
+    private final java.util.concurrent.ThreadPoolExecutor semanticWorker=new java.util.concurrent.ThreadPoolExecutor(1,1,0,TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(1),new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
+    private org.blindassist.app.intent.SemanticIntentEngine semanticEngine;
+    private final AtomicLong semanticGeneration=new AtomicLong();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicLong generation = new AtomicLong();
@@ -40,6 +48,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     private volatile boolean readingControls,realtimeControls,outputSpeaking,guideControls;
     private volatile String outputText="";
     private volatile long outputHoldUntil;
+    private AssistantCommand.Kind readingEchoKind=AssistantCommand.Kind.NONE;
     private String partialCandidate="";
     private long partialSince;
     private final org.blindassist.core.VoiceUtterance utterance=new org.blindassist.core.VoiceUtterance();
@@ -65,6 +74,7 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     public void setOutputSpeaking(boolean speaking) {
         if(outputSpeaking && !speaking)outputHoldUntil=android.os.SystemClock.elapsedRealtime()+800;
         outputSpeaking=speaking;
+        if(speaking)semanticGeneration.incrementAndGet();
         if(nativeVoice!=null)nativeVoice.setOutputSpeaking(speaking);
         if(phoneGrammar)worker.execute(()->{if(readingService!=null)readingService.setPause(speaking);});
     }
@@ -75,15 +85,17 @@ public final class OfflineVoiceActivator implements AutoCloseable {
 
     public OfflineVoiceActivator(Context context, Listener listener) {
         this.context = context.getApplicationContext(); this.listener = listener;
+        semanticEngine=new org.blindassist.app.intent.SemanticIntentEngine(this.context);
         preferences=this.context.getSharedPreferences("accessibility",Context.MODE_PRIVATE);
         languageChanged=(data,key)->{if("language".equals(key))main.post(()->{if(requested&&!closed){setActive(false);setActive(true);}});};
         preferences.registerOnSharedPreferenceChangeListener(languageChanged);
     }
     public void setActive(boolean active) {
         if (closed || active == requested) return;
-        requested = active;
+        requested = active;semanticGeneration.incrementAndGet();
+        if(englishCapture!=null){englishCapture.close();englishCapture=null;}englishFallback=false;
         if(nativeVoice!=null){nativeVoice.close();nativeVoice=null;}
-        utterance.clear();partialCandidate="";lastPartial="";lastPartialTime=0;
+        utterance.clear();readingEchoKind=AssistantCommand.Kind.NONE;partialCandidate="";lastPartial="";lastPartialTime=0;
         phoneDictation.clear();phoneGrammar=false;if(phoneFinish!=null)main.removeCallbacks(phoneFinish);
         final long token = generation.incrementAndGet();
         final String language=preferences.getString("language","en");
@@ -96,8 +108,9 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                     if(!valid(token)||!requested)return;
                     nativeVoice=new NativeVoiceActivator(context,language,readingControls,new Listener() {
                         public void onState(String value){if(valid(token))listener.onState(value);}
-                        public void onCommand(String value){if(valid(token)&&!paused)listener.onCommand(value);}
+                        public void onCommand(String value){if(valid(token)&&!paused){semanticGeneration.incrementAndGet();listener.onCommand(value);}}
                         public void onProblem(String value){if(valid(token)){setActive(false);listener.onProblem(value);}}
+                        public void onUnrecognized(String text){if(valid(token))semantic(text,token);}
                     });
                     nativeVoice.setGuideControls(guideControls);nativeVoice.setOutputText(outputText);nativeVoice.setOutputSpeaking(outputSpeaking);nativeVoice.setPaused(paused);nativeVoice.start();
                 });return;
@@ -132,10 +145,13 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                             String interrupt=readingControls?org.blindassist.core.ReadingVoiceControl.command(raw):guideControls?org.blindassist.core.GuideVoiceControl.command(raw,"en"):"";
                             String command=interrupt.isEmpty()?raw:interrupt;
                             main.post(() -> {
-                                if(!valid(token) || paused || utterance.delivered())return;
+                                if(!valid(token) || paused)return;
+                                if(utterance.delivered() && !(readingControls && org.blindassist.core.ReadingVoiceControl.canInterruptPending(command,lastPartial)))return;
                                 AssistantCommand parsed=AssistantCommand.parse(command);
+                                if(readingControls&&org.blindassist.core.ReadingVoiceControl.echo(command,outputText,outputSpeaking||android.os.SystemClock.elapsedRealtime()<outputHoldUntil)){readingEchoKind=parsed.kind;return;}
+                                if(readingControls&&parsed.kind==AssistantCommand.Kind.SNAPSHOT)return; // capture requires a final result
                                 boolean guideStop=guideControls && !readingControls && parsed.kind==AssistantCommand.Kind.GUIDE_STOP;
-                                if(command.equals("close") || !(VoiceCommandPolicy.fast(parsed.kind)||guideStop) || !VoiceCommandPolicy.available(parsed.kind,readingControls)) {partialCandidate="";return;}
+                                if(command.equals("close") || parsed.kind==AssistantCommand.Kind.DESCRIBE || !(VoiceCommandPolicy.fast(parsed.kind)||guideStop) || !VoiceCommandPolicy.available(parsed.kind,readingControls)) {partialCandidate="";return;}
                                 long now=android.os.SystemClock.elapsedRealtime();
                                 if(!command.equals(partialCandidate)){partialCandidate=command;partialSince=now;}
                                 boolean immediate=!interrupt.isEmpty() || guideStop || parsed.kind==AssistantCommand.Kind.CANCEL;
@@ -169,6 +185,9 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                                     if(!valid(token)||paused)return;
                                     partialCandidate="";
                                     if(utterance.finish())return;
+                                    if(kind==AssistantCommand.Kind.NONE && !phoneGrammar && !outputSpeaking && android.os.SystemClock.elapsedRealtime()>=outputHoldUntil && wordAverage>=.70 && command.replace("[unk]","").trim().split("\\s+").length>=2) {
+                                        beginEnglishFallback(token);return;
+                                    }
                                     if(phoneGrammar && outputSpeaking)return;
                                     if(phoneGrammar && org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Phone result: words="+command.split(" ").length+" confidence="+Math.round(wordAverage*100)+" active="+phoneDictation.active()+" unknown="+command.contains("[unk]")+" digitsOnly="+command.matches("(?:(?:plus|zero|one|two|three|four|five|six|seven|eight|nine|oh)|[+0-9() -])+"));
                                     boolean phoneResult=phoneDictation.active() && wordAverage>=.50;
@@ -197,33 +216,41 @@ public final class OfflineVoiceActivator implements AutoCloseable {
                                 return;
                             }
                             final boolean accepted=VoiceCommandPolicy.confidence(kind,minimum,average);
+                            final double finalAverage=average;
                             main.post(()->{
                                 if(!valid(token)||paused)return;
                                 partialCandidate="";
-                                if(!utterance.finish() && accepted)deliver(command,token,false);
+                                boolean echoed=readingEchoKind!=AssistantCommand.Kind.NONE&&kind==readingEchoKind;readingEchoKind=AssistantCommand.Kind.NONE;
+                                if(utterance.finish()&&!org.blindassist.core.ReadingVoiceControl.canInterruptPending(command,lastPartial))return;
+                                if(echoed)return;
+                                if(kind==AssistantCommand.Kind.NONE && !outputSpeaking && android.os.SystemClock.elapsedRealtime()>=outputHoldUntil && finalAverage>=.70 && command.replace("[unk]", "").trim().split("\\s+").length>=2){beginEnglishFallback(token);return;}
+                                if(accepted)deliver(command,token,false);
                             });
                         } catch (JSONException ignored) { /* Invalid results cannot activate anything. */ }
                     }
                     @Override public void onError(Exception error) { reportFailure(token); }
                     @Override public void onTimeout() { reportFailure(token); }
                 };
-                if(readingService!=null){readingService.setPause(paused);readingService.startListening(recognitionListener);}
+                if(readingService!=null){readingService.setPause(paused);readingService.startListening(recognitionListener,()->{
+                    if(valid(token)){if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Microphone ready reader="+readingControls+" at="+android.os.SystemClock.elapsedRealtime());listener.onState("Offline commands ready");}
+                });}
                 else {service.startListening(recognitionListener);if(paused)service.setPause(true);}
-                main.post(() -> { if (valid(token)) listener.onState("Offline commands ready Â· English phrases"); });
+                if(readingService==null)main.post(() -> { if (valid(token)) listener.onState("Offline commands ready Â· English phrases"); });
             } catch (Exception | LinkageError error) {
                 releaseRecording(); main.post(() -> reportFailure(token));
             }
         });
     }
     private void deliver(String command,long token,boolean partial) {
-        if(!valid(token)||paused||!VoiceCommandPolicy.available(AssistantCommand.parse(command).kind,readingControls)
+        if(readingControls&&org.blindassist.core.ReadingVoiceControl.echo(command,outputText,outputSpeaking||android.os.SystemClock.elapsedRealtime()<outputHoldUntil))return;
+        if(!valid(token)||englishFallback||paused||!VoiceCommandPolicy.available(AssistantCommand.parse(command).kind,readingControls)
             || VoiceCommandPolicy.echo(command,outputText,outputSpeaking || android.os.SystemClock.elapsedRealtime()<outputHoldUntil))return;
         long now=android.os.SystemClock.elapsedRealtime();
         if(command.equals(lastPartial)&&now-lastPartialTime<1200)return;
         lastPartial=command;lastPartialTime=now;partialCandidate="";
         if(partial)utterance.acceptPartial();
         if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Accepted "+AssistantCommand.parse(command).kind+" via "+(partial?"partial":"final"));
-        listener.onCommand(command);
+        semanticGeneration.incrementAndGet();listener.onCommand(command);
         if(phoneGrammar && (AssistantCommand.parse(command).kind==AssistantCommand.Kind.CANCEL || AssistantCommand.parse(command).kind==AssistantCommand.Kind.BACK_HOME)) {
             phoneDictation.clear();if(phoneFinish!=null)main.removeCallbacks(phoneFinish);phoneGrammar(false,token);
         }
@@ -236,12 +263,51 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     private boolean valid(long token) { return !closed && token == generation.get(); }
     public void setPaused(boolean value) {
         if(closed || paused==value)return;
-        paused=value;
+        paused=value;semanticGeneration.incrementAndGet();
         if(nativeVoice!=null)nativeVoice.setPaused(value);
         worker.execute(() -> { if(service!=null) { service.setPause(value); if(!value)service.reset(); } if(readingService!=null)readingService.setPause(value); });
     }
+    private void semantic(String text,long token) {
+        if(!valid(token)||paused||outputSpeaking||android.os.SystemClock.elapsedRealtime()<outputHoldUntil)return;
+        // Fixed parsing occurs again before inference, even for the free-form English capture.
+        AssistantCommand fixed=AssistantCommand.parse(text);
+        if(fixed.kind!=AssistantCommand.Kind.NONE){listener.onCommand(text);return;}
+        final long job=semanticGeneration.incrementAndGet();
+        semanticWorker.execute(()->{
+            org.blindassist.core.SemanticCommandRouter.Result resolution=org.blindassist.core.SemanticCommandRouter.resolve(text,semanticEngine::classify);
+            org.blindassist.core.IntentResult result=resolution.semantic;
+            main.post(()->{
+                if(!valid(token)||paused||outputSpeaking||job!=semanticGeneration.get())return;
+                if(!resolution.command.isEmpty())listener.onCommand(resolution.command);
+                else listener.onFeedback(org.blindassist.core.SpokenText.localize(preferences.getString("language","en"),result.available?"I didn't understand. Please try again.":"Semantic understanding unavailable. Use a fixed command."));
+            });
+        });
+    }
+    private void beginEnglishFallback(long token) {
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(!valid(token)||englishFallback||now-lastFallback<15000)return;
+        englishFallback=true;lastFallback=now;semanticGeneration.incrementAndGet();
+        worker.execute(()->{releaseRecording();main.post(()->{
+            if(!valid(token)||!englishFallback)return;
+            listener.onFeedback("Please repeat your full request after the listening tone.");
+            main.postDelayed(new Runnable(){public void run(){
+                if(!valid(token)||!englishFallback)return;
+                if(outputSpeaking||android.os.SystemClock.elapsedRealtime()<outputHoldUntil){main.postDelayed(this,100);return;}
+            englishCapture=new EnglishSemanticCapture(context,new EnglishSemanticCapture.Listener(){
+                public void text(String text){finish(text);}
+                public void failed(){finish(null);}
+                private void finish(String text){
+                    if(!valid(token))return;
+                    if(englishCapture!=null){englishCapture.close();englishCapture=null;}
+                    setActive(false);setActive(true);
+                    if(text!=null)semantic(text,generation.get());
+                }
+            });
+            }},300);
+        });});
+    }
     private void reportFailure(long token) {
-        if (!valid(token)) return;
+        if (!valid(token)||englishFallback) return;
         setActive(false);
         listener.onProblem("Voice activation unavailable. Use Open camera or double tap; enable voice again to retry.");
     }
@@ -252,7 +318,9 @@ public final class OfflineVoiceActivator implements AutoCloseable {
     }
     @Override public void close() {
         if (closed) return;
-        closed = true; generation.incrementAndGet();
+        closed = true; generation.incrementAndGet();semanticGeneration.incrementAndGet();
+        if(englishCapture!=null)englishCapture.close();
+        semanticWorker.getQueue().clear();semanticWorker.execute(()->semanticEngine.close());semanticWorker.shutdown();
         preferences.unregisterOnSharedPreferenceChangeListener(languageChanged);
         if(nativeVoice!=null){nativeVoice.close();nativeVoice=null;}
         worker.execute(() -> {

@@ -1,0 +1,362 @@
+[
+  {
+    "language": "en",
+    "intent": "CAMERA",
+    "text": "Please identify the objects ahead of me"
+  },
+  {
+    "language": "en",
+    "intent": "READING",
+    "text": "Could you read the printed words on this page"
+  },
+  {
+    "language": "en",
+    "intent": "SHOW_LOCATION",
+    "text": "Could you find my present position"
+  },
+  {
+    "language": "en",
+    "intent": "SETTINGS",
+    "text": "I would like to adjust the app preferences"
+  },
+  {
+    "language": "en",
+    "intent": "GUIDE",
+    "text": "Please explain how to operate this application"
+  },
+  {
+    "language": "en",
+    "intent": "BACK_HOME",
+    "text": "Return me to the main app screen"
+  },
+  {
+    "language": "hi",
+    "intent": "CAMERA",
+    "text": "मेरे सामने की वस्तुओं को पहचानने में मदद करो"
+  },
+  {
+    "language": "hi",
+    "intent": "READING",
+    "text": "इस पन्ने पर लिखा हुआ पढ़कर सुनाओ"
+  },
+  {
+    "language": "hi",
+    "intent": "SHOW_LOCATION",
+    "text": "मुझे बताइए कि मैं इस समय कहाँ हूँ"
+  },
+  {
+    "language": "hi",
+    "intent": "SETTINGS",
+    "text": "ऐप की सेटिंग बदलने में मदद चाहिए"
+  },
+  {
+    "language": "hi",
+    "intent": "GUIDE",
+    "text": "मुझे यह ऐप चलाना सिखाओ"
+  },
+  {
+    "language": "hi",
+    "intent": "BACK_HOME",
+    "text": "मुझे ऐप की मुख्य स्क्रीन पर वापस ले जाओ"
+  },
+  {
+    "language": "kn",
+    "intent": "CAMERA",
+    "text": "ನನ್ನ ಎದುರಿರುವ ವಸ್ತುಗಳನ್ನು ಗುರುತಿಸಲು ಸಹಾಯ ಮಾಡಿ"
+  },
+  {
+    "language": "kn",
+    "intent": "READING",
+    "text": "ಈ ಪುಟದಲ್ಲಿರುವ ಬರಹವನ್ನು ಓದಿ ಹೇಳಿ"
+  },
+  {
+    "language": "kn",
+    "intent": "SHOW_LOCATION",
+    "text": "ನಾನು ಈಗ ಇರುವ ಸ್ಥಳವನ್ನು ತಿಳಿಸಿ"
+  },
+  {
+    "language": "kn",
+    "intent": "SETTINGS",
+    "text": "ಆಪ್ ಸೆಟ್ಟಿಂಗ್ಸ್ ಬದಲಾಯಿಸಲು ಸಹಾಯ ಬೇಕು"
+  },
+  {
+    "language": "kn",
+    "intent": "GUIDE",
+    "text": "ಈ ಅಪ್ಲಿಕೇಶನ್ ಬಳಸುವುದನ್ನು ಕಲಿಸಿ"
+  },
+  {
+    "language": "kn",
+    "intent": "BACK_HOME",
+    "text": "ಆಪ್ ಮುಖ್ಯ ಪರದೆಗೆ ನನ್ನನ್ನು ಹಿಂದಿರುಗಿಸಿ"
+  },
+  {
+    "language": "mr",
+    "intent": "CAMERA",
+    "text": "माझ्यासमोर असलेल्या वस्तू ओळखायला मदत करा"
+  },
+  {
+    "language": "mr",
+    "intent": "READING",
+    "text": "या पानावर लिहिलेला मजकूर वाचून दाखवा"
+  },
+  {
+    "language": "mr",
+    "intent": "SHOW_LOCATION",
+    "text": "मी सध्या कुठे उभा आहे ते सांगा"
+  },
+  {
+    "language": "mr",
+    "intent": "SETTINGS",
+    "text": "अॅपच्या सेटिंग्ज बदलायला मदत हवी"
+  },
+  {
+    "language": "mr",
+    "intent": "GUIDE",
+    "text": "हे अॅप वापरणे मला शिकवा"
+  },
+  {
+    "language": "mr",
+    "intent": "BACK_HOME",
+    "text": "मला अॅपच्या मुख्य स्क्रीनवर परत घेऊन जा"
+  },
+  {
+    "language": "te",
+    "intent": "CAMERA",
+    "text": "నా ఎదురుగా ఉన్న వస్తువులను గుర్తించడంలో సహాయం చేయండి"
+  },
+  {
+    "language": "te",
+    "intent": "READING",
+    "text": "ఈ పేజీలో ఉన్న అక్షరాలను చదివి వినిపించండి"
+  },
+  {
+    "language": "te",
+    "intent": "SHOW_LOCATION",
+    "text": "నేను ప్రస్తుతం ఉన్న ప్రదేశాన్ని తెలియజేయండి"
+  },
+  {
+    "language": "te",
+    "intent": "SETTINGS",
+    "text": "యాప్ సెట్టింగులను మార్చడానికి సహాయం కావాలి"
+  },
+  {
+    "language": "te",
+    "intent": "GUIDE",
+    "text": "ఈ యాప్ ఉపయోగించడం నాకు నేర్పించండి"
+  },
+  {
+    "language": "te",
+    "intent": "BACK_HOME",
+    "text": "నన్ను యాప్ ప్రధాన తెరకు తిరిగి తీసుకెళ్లండి"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "Please order food for me"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "Do not open the camera"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "Send my location to my family"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "Save this place as my home"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "Please telephone the ambulance"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "I was reading a book yesterday"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "The camera belongs to my friend"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "Either show settings or read this page"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "Tell me about the history of India"
+  },
+  {
+    "language": "en",
+    "intent": "NONE",
+    "text": "Delete my saved contact"
+  },
+  {
+    "language": "hi",
+    "intent": "NONE",
+    "text": "मेरे लिए खाना मंगाओ"
+  },
+  {
+    "language": "hi",
+    "intent": "NONE",
+    "text": "कैमरा मत खोलो"
+  },
+  {
+    "language": "hi",
+    "intent": "NONE",
+    "text": "मेरी लोकेशन परिवार को भेजो"
+  },
+  {
+    "language": "hi",
+    "intent": "NONE",
+    "text": "इस जगह को मेरा घर सेव करो"
+  },
+  {
+    "language": "hi",
+    "intent": "NONE",
+    "text": "एम्बुलेंस को फोन करो"
+  },
+  {
+    "language": "hi",
+    "intent": "NONE",
+    "text": "कल मैंने एक किताब पढ़ी"
+  },
+  {
+    "language": "hi",
+    "intent": "NONE",
+    "text": "आज बारिश होगी क्या"
+  },
+  {
+    "language": "hi",
+    "intent": "NONE",
+    "text": "मेरा संपर्क मिटा दो"
+  },
+  {
+    "language": "kn",
+    "intent": "NONE",
+    "text": "ನನಗೆ ಊಟ ತರಿಸಿ"
+  },
+  {
+    "language": "kn",
+    "intent": "NONE",
+    "text": "ಕ್ಯಾಮೆರಾ ತೆರೆಯಬೇಡ"
+  },
+  {
+    "language": "kn",
+    "intent": "NONE",
+    "text": "ನನ್ನ ಸ್ಥಳವನ್ನು ಕುಟುಂಬಕ್ಕೆ ಕಳುಹಿಸು"
+  },
+  {
+    "language": "kn",
+    "intent": "NONE",
+    "text": "ಈ ಸ್ಥಳವನ್ನು ನನ್ನ ಮನೆಯಾಗಿ ಉಳಿಸು"
+  },
+  {
+    "language": "kn",
+    "intent": "NONE",
+    "text": "ಆಂಬುಲೆನ್ಸ್‌ಗೆ ಕರೆ ಮಾಡು"
+  },
+  {
+    "language": "kn",
+    "intent": "NONE",
+    "text": "ನಿನ್ನೆ ನಾನು ಪುಸ್ತಕ ಓದಿದೆ"
+  },
+  {
+    "language": "kn",
+    "intent": "NONE",
+    "text": "ಇಂದು ಮಳೆ ಬರುತ್ತದೆಯೇ"
+  },
+  {
+    "language": "kn",
+    "intent": "NONE",
+    "text": "ನನ್ನ ಸಂಪರ್ಕವನ್ನು ಅಳಿಸು"
+  },
+  {
+    "language": "mr",
+    "intent": "NONE",
+    "text": "माझ्यासाठी जेवण मागवा"
+  },
+  {
+    "language": "mr",
+    "intent": "NONE",
+    "text": "कॅमेरा उघडू नका"
+  },
+  {
+    "language": "mr",
+    "intent": "NONE",
+    "text": "माझे स्थान कुटुंबाला पाठवा"
+  },
+  {
+    "language": "mr",
+    "intent": "NONE",
+    "text": "हे ठिकाण माझे घर म्हणून जतन करा"
+  },
+  {
+    "language": "mr",
+    "intent": "NONE",
+    "text": "रुग्णवाहिकेला फोन करा"
+  },
+  {
+    "language": "mr",
+    "intent": "NONE",
+    "text": "काल मी पुस्तक वाचले"
+  },
+  {
+    "language": "mr",
+    "intent": "NONE",
+    "text": "आज पाऊस पडेल का"
+  },
+  {
+    "language": "mr",
+    "intent": "NONE",
+    "text": "माझा संपर्क हटवा"
+  },
+  {
+    "language": "te",
+    "intent": "NONE",
+    "text": "నాకు భోజనం తెప్పించు"
+  },
+  {
+    "language": "te",
+    "intent": "NONE",
+    "text": "కెమెరా తెరవవద్దు"
+  },
+  {
+    "language": "te",
+    "intent": "NONE",
+    "text": "నా ప్రదేశాన్ని కుటుంబానికి పంపించు"
+  },
+  {
+    "language": "te",
+    "intent": "NONE",
+    "text": "ఈ ప్రదేశాన్ని నా ఇల్లుగా సేవ్ చేయి"
+  },
+  {
+    "language": "te",
+    "intent": "NONE",
+    "text": "అంబులెన్స్‌కు ఫోన్ చేయి"
+  },
+  {
+    "language": "te",
+    "intent": "NONE",
+    "text": "నిన్న నేను పుస్తకం చదివాను"
+  },
+  {
+    "language": "te",
+    "intent": "NONE",
+    "text": "ఈ రోజు వర్షం పడుతుందా"
+  },
+  {
+    "language": "te",
+    "intent": "NONE",
+    "text": "నా కాంటాక్ట్ తొలగించు"
+  }
+]

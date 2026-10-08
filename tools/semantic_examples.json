@@ -1,0 +1,1323 @@
+{
+  "provided_examples": [
+    {
+      "intent": "CAMERA",
+      "language": "en",
+      "text": "what is around me"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "en",
+      "text": "tell me what is in front of me"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "en",
+      "text": "start detecting objects"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "en",
+      "text": "help me understand my surroundings"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "hi",
+      "text": "मेरे आसपास क्या है"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "hi",
+      "text": "मेरे सामने क्या है बताओ"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "hi",
+      "text": "आसपास की चीजें पहचानो"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "hi",
+      "text": "मेरे आसपास की चीजें बताओ"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "kn",
+      "text": "ನನ್ನ ಸುತ್ತ ಏನಿದೆ"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "kn",
+      "text": "ನನ್ನ ಮುಂದೆ ಏನಿದೆ ಹೇಳು"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "kn",
+      "text": "ಸುತ್ತಲಿನ ವಸ್ತುಗಳನ್ನು ಗುರುತಿಸು"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "kn",
+      "text": "ನನ್ನ ಸುತ್ತಮುತ್ತ ಏನಿದೆ ಹೇಳು"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "mr",
+      "text": "माझ्या आजूबाजूला काय आहे"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "mr",
+      "text": "माझ्या समोर काय आहे सांगा"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "mr",
+      "text": "आजूबाजूच्या वस्तू ओळखा"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "mr",
+      "text": "माझ्या आसपास काय आहे सांगा"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "te",
+      "text": "నా చుట్టూ ఏముంది"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "te",
+      "text": "నా ముందు ఏముందో చెప్పు"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "te",
+      "text": "చుట్టూ ఉన్న వస్తువులను గుర్తించు"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "te",
+      "text": "నా చుట్టుపక్కల ఏముందో చెప్పు"
+    },
+    {
+      "intent": "READING",
+      "language": "en",
+      "text": "read this for me"
+    },
+    {
+      "intent": "READING",
+      "language": "en",
+      "text": "help me read this text"
+    },
+    {
+      "intent": "READING",
+      "language": "en",
+      "text": "I want to read this document"
+    },
+    {
+      "intent": "READING",
+      "language": "en",
+      "text": "tell me what this text says"
+    },
+    {
+      "intent": "READING",
+      "language": "hi",
+      "text": "इसे पढ़ो"
+    },
+    {
+      "intent": "READING",
+      "language": "hi",
+      "text": "यह टेक्स्ट पढ़ने में मदद करो"
+    },
+    {
+      "intent": "READING",
+      "language": "hi",
+      "text": "मुझे यह दस्तावेज़ पढ़ना है"
+    },
+    {
+      "intent": "READING",
+      "language": "hi",
+      "text": "यहाँ क्या लिखा है बताओ"
+    },
+    {
+      "intent": "READING",
+      "language": "kn",
+      "text": "ಇದನ್ನು ಓದಿ"
+    },
+    {
+      "intent": "READING",
+      "language": "kn",
+      "text": "ಈ ಪಠ್ಯ ಓದಲು ಸಹಾಯ ಮಾಡು"
+    },
+    {
+      "intent": "READING",
+      "language": "kn",
+      "text": "ಈ ದಾಖಲೆ ಓದಲು ಬೇಕು"
+    },
+    {
+      "intent": "READING",
+      "language": "kn",
+      "text": "ಇಲ್ಲಿ ಏನು ಬರೆದಿದೆ ಹೇಳು"
+    },
+    {
+      "intent": "READING",
+      "language": "mr",
+      "text": "हे वाचा"
+    },
+    {
+      "intent": "READING",
+      "language": "mr",
+      "text": "हा मजकूर वाचायला मदत करा"
+    },
+    {
+      "intent": "READING",
+      "language": "mr",
+      "text": "मला हा दस्तऐवज वाचायचा आहे"
+    },
+    {
+      "intent": "READING",
+      "language": "mr",
+      "text": "इथे काय लिहिले आहे सांगा"
+    },
+    {
+      "intent": "READING",
+      "language": "te",
+      "text": "ఇది చదువు"
+    },
+    {
+      "intent": "READING",
+      "language": "te",
+      "text": "ఈ టెక్స్ట్ చదవడానికి సహాయం చేయి"
+    },
+    {
+      "intent": "READING",
+      "language": "te",
+      "text": "ఈ డాక్యుమెంట్ చదవాలి"
+    },
+    {
+      "intent": "READING",
+      "language": "te",
+      "text": "ఇక్కడ ఏమి రాసి ఉందో చెప్పు"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "en",
+      "text": "where am I"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "en",
+      "text": "tell me my current location"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "en",
+      "text": "what place am I at"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "en",
+      "text": "tell me where I am now"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "hi",
+      "text": "मैं कहाँ हूँ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "hi",
+      "text": "मेरी अभी की लोकेशन बताओ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "hi",
+      "text": "मैं किस जगह पर हूँ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "hi",
+      "text": "अभी मैं कहाँ हूँ बताओ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "kn",
+      "text": "ನಾನು ಎಲ್ಲಿದ್ದೇನೆ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "kn",
+      "text": "ನನ್ನ ಈಗಿನ ಸ್ಥಳ ಹೇಳು"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "kn",
+      "text": "ನಾನು ಯಾವ ಸ್ಥಳದಲ್ಲಿದ್ದೇನೆ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "kn",
+      "text": "ಈಗ ನಾನು ಎಲ್ಲಿದ್ದೇನೆ ಹೇಳು"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "mr",
+      "text": "मी कुठे आहे"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "mr",
+      "text": "माझे सध्याचे लोकेशन सांगा"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "mr",
+      "text": "मी कोणत्या ठिकाणी आहे"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "mr",
+      "text": "आत्ता मी कुठे आहे सांगा"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "te",
+      "text": "నేను ఎక్కడ ఉన్నాను"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "te",
+      "text": "నా ప్రస్తుత లొకేషన్ చెప్పు"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "te",
+      "text": "నేను ఏ ప్రదేశంలో ఉన్నాను"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "te",
+      "text": "ఇప్పుడు నేను ఎక్కడ ఉన్నానో చెప్పు"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "en",
+      "text": "I want to change settings"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "en",
+      "text": "open my preferences"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "en",
+      "text": "take me to settings"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "hi",
+      "text": "सेटिंग्स बदलनी हैं"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "hi",
+      "text": "मेरी सेटिंग्स खोलो"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "hi",
+      "text": "सेटिंग्स पर ले चलो"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "kn",
+      "text": "ಸೆಟ್ಟಿಂಗ್ಸ್ ಬದಲಿಸಬೇಕು"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "kn",
+      "text": "ನನ್ನ ಸೆಟ್ಟಿಂಗ್ಸ್ ತೆರೆ"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "kn",
+      "text": "ಸೆಟ್ಟಿಂಗ್ಸ್‌ಗೆ ಹೋಗು"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "mr",
+      "text": "सेटिंग्स बदलायच्या आहेत"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "mr",
+      "text": "माझ्या सेटिंग्स उघडा"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "mr",
+      "text": "सेटिंग्समध्ये जा"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "te",
+      "text": "సెట్టింగ్స్ మార్చాలి"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "te",
+      "text": "నా సెట్టింగ్స్ తెరువు"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "te",
+      "text": "సెట్టింగ్స్‌కి వెళ్లు"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "en",
+      "text": "how do I use this app"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "en",
+      "text": "help me use Trivex"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "en",
+      "text": "what can you do"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "hi",
+      "text": "यह ऐप कैसे इस्तेमाल करूँ"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "hi",
+      "text": "ट्रिवेक्स इस्तेमाल करने में मदद करो"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "hi",
+      "text": "तुम क्या कर सकते हो"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "kn",
+      "text": "ಈ ಆಪ್ ಹೇಗೆ ಬಳಸುವುದು"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "kn",
+      "text": "ಟ್ರಿವೆಕ್ಸ್ ಬಳಸಲು ಸಹಾಯ ಮಾಡು"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "kn",
+      "text": "ನೀನು ಏನು ಮಾಡಬಹುದು"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "mr",
+      "text": "हे अॅप कसे वापरायचे"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "mr",
+      "text": "ट्रिवेक्स वापरायला मदत करा"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "mr",
+      "text": "तू काय करू शकतोस"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "te",
+      "text": "ఈ యాప్ ఎలా వాడాలి"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "te",
+      "text": "ట్రివెక్స్ వాడటానికి సహాయం చేయి"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "te",
+      "text": "నువ్వు ఏమి చేయగలవు"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "en",
+      "text": "take me home"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "en",
+      "text": "go back to the main screen"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "en",
+      "text": "return to home"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "hi",
+      "text": "होम पर ले चलो"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "hi",
+      "text": "मुख्य स्क्रीन पर जाओ"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "hi",
+      "text": "होम पर वापस जाओ"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "kn",
+      "text": "ಹೋಮ್‌ಗೆ ಕರೆದುಕೊಂಡು ಹೋಗು"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "kn",
+      "text": "ಮುಖ್ಯ ಪರದೆಗೆ ಹೋಗು"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "kn",
+      "text": "ಹೋಮ್‌ಗೆ ಹಿಂತಿರುಗು"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "mr",
+      "text": "होमवर घेऊन जा"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "mr",
+      "text": "मुख्य स्क्रीनवर जा"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "mr",
+      "text": "होमवर परत जा"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "te",
+      "text": "హోమ్‌కి తీసుకెళ్లు"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "te",
+      "text": "మెయిన్ స్క్రీన్‌కి వెళ్లు"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "te",
+      "text": "హోమ్‌కి తిరిగి వెళ్లు"
+    }
+  ],
+  "training": [
+    {
+      "intent": "CAMERA",
+      "language": "en",
+      "text": "tell me what is in front of me"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "en",
+      "text": "start detecting objects"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "en",
+      "text": "help me understand my surroundings"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "hi",
+      "text": "मेरे आसपास क्या है"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "hi",
+      "text": "आसपास की चीजें पहचानो"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "hi",
+      "text": "मेरे आसपास की चीजें बताओ"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "kn",
+      "text": "ನನ್ನ ಸುತ್ತ ಏನಿದೆ"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "kn",
+      "text": "ಸುತ್ತಲಿನ ವಸ್ತುಗಳನ್ನು ಗುರುತಿಸು"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "kn",
+      "text": "ನನ್ನ ಸುತ್ತಮುತ್ತ ಏನಿದೆ ಹೇಳು"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "mr",
+      "text": "माझ्या आजूबाजूला काय आहे"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "mr",
+      "text": "आजूबाजूच्या वस्तू ओळखा"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "mr",
+      "text": "माझ्या आसपास काय आहे सांगा"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "te",
+      "text": "నా చుట్టూ ఏముంది"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "te",
+      "text": "చుట్టూ ఉన్న వస్తువులను గుర్తించు"
+    },
+    {
+      "intent": "CAMERA",
+      "language": "te",
+      "text": "నా చుట్టుపక్కల ఏముందో చెప్పు"
+    },
+    {
+      "intent": "READING",
+      "language": "en",
+      "text": "read this for me"
+    },
+    {
+      "intent": "READING",
+      "language": "en",
+      "text": "help me read this text"
+    },
+    {
+      "intent": "READING",
+      "language": "en",
+      "text": "I want to read this document"
+    },
+    {
+      "intent": "READING",
+      "language": "en",
+      "text": "tell me what this text says"
+    },
+    {
+      "intent": "READING",
+      "language": "hi",
+      "text": "इसे पढ़ो"
+    },
+    {
+      "intent": "READING",
+      "language": "hi",
+      "text": "यह टेक्स्ट पढ़ने में मदद करो"
+    },
+    {
+      "intent": "READING",
+      "language": "hi",
+      "text": "मुझे यह दस्तावेज़ पढ़ना है"
+    },
+    {
+      "intent": "READING",
+      "language": "kn",
+      "text": "ಇದನ್ನು ಓದಿ"
+    },
+    {
+      "intent": "READING",
+      "language": "kn",
+      "text": "ಈ ಪಠ್ಯ ಓದಲು ಸಹಾಯ ಮಾಡು"
+    },
+    {
+      "intent": "READING",
+      "language": "kn",
+      "text": "ಈ ದಾಖಲೆ ಓದಲು ಬೇಕು"
+    },
+    {
+      "intent": "READING",
+      "language": "mr",
+      "text": "हे वाचा"
+    },
+    {
+      "intent": "READING",
+      "language": "mr",
+      "text": "हा मजकूर वाचायला मदत करा"
+    },
+    {
+      "intent": "READING",
+      "language": "mr",
+      "text": "मला हा दस्तऐवज वाचायचा आहे"
+    },
+    {
+      "intent": "READING",
+      "language": "te",
+      "text": "ఇది చదువు"
+    },
+    {
+      "intent": "READING",
+      "language": "te",
+      "text": "ఈ టెక్స్ట్ చదవడానికి సహాయం చేయి"
+    },
+    {
+      "intent": "READING",
+      "language": "te",
+      "text": "ఈ డాక్యుమెంట్ చదవాలి"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "en",
+      "text": "where am I"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "en",
+      "text": "tell me my current location"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "en",
+      "text": "what place am I at"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "en",
+      "text": "tell me where I am now"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "hi",
+      "text": "मैं कहाँ हूँ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "hi",
+      "text": "मेरी अभी की लोकेशन बताओ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "hi",
+      "text": "मैं किस जगह पर हूँ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "hi",
+      "text": "अभी मैं कहाँ हूँ बताओ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "kn",
+      "text": "ನಾನು ಎಲ್ಲಿದ್ದೇನೆ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "kn",
+      "text": "ನನ್ನ ಈಗಿನ ಸ್ಥಳ ಹೇಳು"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "kn",
+      "text": "ನಾನು ಯಾವ ಸ್ಥಳದಲ್ಲಿದ್ದೇನೆ"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "kn",
+      "text": "ಈಗ ನಾನು ಎಲ್ಲಿದ್ದೇನೆ ಹೇಳು"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "mr",
+      "text": "मी कुठे आहे"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "mr",
+      "text": "माझे सध्याचे लोकेशन सांगा"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "mr",
+      "text": "मी कोणत्या ठिकाणी आहे"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "mr",
+      "text": "आत्ता मी कुठे आहे सांगा"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "te",
+      "text": "నేను ఎక్కడ ఉన్నాను"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "te",
+      "text": "నా ప్రస్తుత లొకేషన్ చెప్పు"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "te",
+      "text": "నేను ఏ ప్రదేశంలో ఉన్నాను"
+    },
+    {
+      "intent": "SHOW_LOCATION",
+      "language": "te",
+      "text": "ఇప్పుడు నేను ఎక్కడ ఉన్నానో చెప్పు"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "en",
+      "text": "I want to change settings"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "en",
+      "text": "open my preferences"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "en",
+      "text": "take me to settings"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "hi",
+      "text": "सेटिंग्स बदलनी हैं"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "hi",
+      "text": "मेरी सेटिंग्स खोलो"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "hi",
+      "text": "सेटिंग्स पर ले चलो"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "kn",
+      "text": "ಸೆಟ್ಟಿಂಗ್ಸ್ ಬದಲಿಸಬೇಕು"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "kn",
+      "text": "ನನ್ನ ಸೆಟ್ಟಿಂಗ್ಸ್ ತೆರೆ"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "kn",
+      "text": "ಸೆಟ್ಟಿಂಗ್ಸ್‌ಗೆ ಹೋಗು"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "mr",
+      "text": "सेटिंग्स बदलायच्या आहेत"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "mr",
+      "text": "माझ्या सेटिंग्स उघडा"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "mr",
+      "text": "सेटिंग्समध्ये जा"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "te",
+      "text": "సెట్టింగ్స్ మార్చాలి"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "te",
+      "text": "నా సెట్టింగ్స్ తెరువు"
+    },
+    {
+      "intent": "SETTINGS",
+      "language": "te",
+      "text": "సెట్టింగ్స్‌కి వెళ్లు"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "en",
+      "text": "how do I use this app"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "en",
+      "text": "help me use Trivex"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "en",
+      "text": "what can you do"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "hi",
+      "text": "यह ऐप कैसे इस्तेमाल करूँ"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "hi",
+      "text": "ट्रिवेक्स इस्तेमाल करने में मदद करो"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "hi",
+      "text": "तुम क्या कर सकते हो"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "kn",
+      "text": "ಈ ಆಪ್ ಹೇಗೆ ಬಳಸುವುದು"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "kn",
+      "text": "ಟ್ರಿವೆಕ್ಸ್ ಬಳಸಲು ಸಹಾಯ ಮಾಡು"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "kn",
+      "text": "ನೀನು ಏನು ಮಾಡಬಹುದು"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "mr",
+      "text": "हे अॅप कसे वापरायचे"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "mr",
+      "text": "ट्रिवेक्स वापरायला मदत करा"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "mr",
+      "text": "तू काय करू शकतोस"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "te",
+      "text": "ఈ యాప్ ఎలా వాడాలి"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "te",
+      "text": "ట్రివెక్స్ వాడటానికి సహాయం చేయి"
+    },
+    {
+      "intent": "GUIDE",
+      "language": "te",
+      "text": "నువ్వు ఏమి చేయగలవు"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "en",
+      "text": "take me home"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "en",
+      "text": "go back to the main screen"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "en",
+      "text": "return to home"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "hi",
+      "text": "होम पर ले चलो"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "hi",
+      "text": "मुख्य स्क्रीन पर जाओ"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "hi",
+      "text": "होम पर वापस जाओ"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "kn",
+      "text": "ಹೋಮ್‌ಗೆ ಕರೆದುಕೊಂಡು ಹೋಗು"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "kn",
+      "text": "ಮುಖ್ಯ ಪರದೆಗೆ ಹೋಗು"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "kn",
+      "text": "ಹೋಮ್‌ಗೆ ಹಿಂತಿರುಗು"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "mr",
+      "text": "होमवर घेऊन जा"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "mr",
+      "text": "मुख्य स्क्रीनवर जा"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "mr",
+      "text": "होमवर परत जा"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "te",
+      "text": "హోమ్‌కి తీసుకెళ్లు"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "te",
+      "text": "మెయిన్ స్క్రీన్‌కి వెళ్లు"
+    },
+    {
+      "intent": "BACK_HOME",
+      "language": "te",
+      "text": "హోమ్‌కి తిరిగి వెళ్లు"
+    }
+  ],
+  "validation": [
+    {
+      "language": "en",
+      "intent": "CAMERA",
+      "text": "Could you tell me what is in front of me?"
+    },
+    {
+      "language": "en",
+      "intent": "CAMERA",
+      "text": "What is around me?"
+    },
+    {
+      "language": "en",
+      "intent": "READING",
+      "text": "Please read this text for me"
+    },
+    {
+      "language": "en",
+      "intent": "SHOW_LOCATION",
+      "text": "Can you tell me where I am?"
+    },
+    {
+      "language": "en",
+      "intent": "SETTINGS",
+      "text": "I need to change some settings"
+    },
+    {
+      "language": "en",
+      "intent": "GUIDE",
+      "text": "How am I supposed to use this app?"
+    },
+    {
+      "language": "en",
+      "intent": "BACK_HOME",
+      "text": "Take me back to the main screen"
+    },
+    {
+      "language": "hi",
+      "intent": "CAMERA",
+      "text": "मेरे सामने क्या है बताओ"
+    },
+    {
+      "language": "hi",
+      "intent": "READING",
+      "text": "यहाँ क्या लिखा है बताओ"
+    },
+    {
+      "language": "hi",
+      "intent": "SHOW_LOCATION",
+      "text": "अभी मैं कहाँ हूँ"
+    },
+    {
+      "language": "kn",
+      "intent": "CAMERA",
+      "text": "ನನ್ನ ಮುಂದೆ ಏನಿದೆ ಹೇಳು"
+    },
+    {
+      "language": "kn",
+      "intent": "READING",
+      "text": "ಇಲ್ಲಿ ಏನು ಬರೆದಿದೆ ಹೇಳು"
+    },
+    {
+      "language": "kn",
+      "intent": "SHOW_LOCATION",
+      "text": "ಈಗ ನಾನು ಎಲ್ಲಿದ್ದೇನೆ"
+    },
+    {
+      "language": "mr",
+      "intent": "CAMERA",
+      "text": "माझ्या समोर काय आहे सांगा"
+    },
+    {
+      "language": "mr",
+      "intent": "READING",
+      "text": "इथे काय लिहिले आहे सांगा"
+    },
+    {
+      "language": "mr",
+      "intent": "SHOW_LOCATION",
+      "text": "आत्ता मी कुठे आहे"
+    },
+    {
+      "language": "te",
+      "intent": "CAMERA",
+      "text": "నా ముందు ఏముందో చెప్పు"
+    },
+    {
+      "language": "te",
+      "intent": "READING",
+      "text": "ఇక్కడ ఏమి రాసి ఉందో చెప్పు"
+    },
+    {
+      "language": "te",
+      "intent": "SHOW_LOCATION",
+      "text": "ఇప్పుడు నేను ఎక్కడ ఉన్నాను"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "tell me a joke"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "what time is it"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "call my friend"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "I am hungry"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "what is the weather"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "please call someone for help"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "something bad happened"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "I need an emergency contact"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "read or show my location"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "do not open the camera"
+    },
+    {
+      "language": "en",
+      "intent": "NONE",
+      "text": "send my location to a friend"
+    },
+    {
+      "language": "hi",
+      "intent": "NONE",
+      "text": "मुझे चुटकुला सुनाओ"
+    },
+    {
+      "language": "hi",
+      "intent": "NONE",
+      "text": "कितने बजे हैं"
+    },
+    {
+      "language": "hi",
+      "intent": "NONE",
+      "text": "मेरे दोस्त को फोन करो"
+    },
+    {
+      "language": "hi",
+      "intent": "NONE",
+      "text": "मुझे भूख लगी है"
+    },
+    {
+      "language": "hi",
+      "intent": "NONE",
+      "text": "मौसम कैसा है"
+    },
+    {
+      "language": "hi",
+      "intent": "NONE",
+      "text": "मदद के लिए किसी को फोन करो"
+    },
+    {
+      "language": "hi",
+      "intent": "NONE",
+      "text": "मुझे इमरजेंसी संपर्क चाहिए"
+    },
+    {
+      "language": "hi",
+      "intent": "NONE",
+      "text": "कैमरा मत खोलो"
+    },
+    {
+      "language": "kn",
+      "intent": "NONE",
+      "text": "ಒಂದು ಜೋಕ್ ಹೇಳು"
+    },
+    {
+      "language": "kn",
+      "intent": "NONE",
+      "text": "ಸಮಯ ಎಷ್ಟು"
+    },
+    {
+      "language": "kn",
+      "intent": "NONE",
+      "text": "ನನ್ನ ಸ್ನೇಹಿತನಿಗೆ ಕರೆ ಮಾಡು"
+    },
+    {
+      "language": "kn",
+      "intent": "NONE",
+      "text": "ನನಗೆ ಹಸಿವಾಗಿದೆ"
+    },
+    {
+      "language": "kn",
+      "intent": "NONE",
+      "text": "ಹವಾಮಾನ ಹೇಗಿದೆ"
+    },
+    {
+      "language": "kn",
+      "intent": "NONE",
+      "text": "ಸಹಾಯಕ್ಕಾಗಿ ಯಾರಿಗಾದರೂ ಕರೆ ಮಾಡು"
+    },
+    {
+      "language": "kn",
+      "intent": "NONE",
+      "text": "ನನಗೆ ತುರ್ತು ಸಂಪರ್ಕ ಬೇಕು"
+    },
+    {
+      "language": "kn",
+      "intent": "NONE",
+      "text": "ಕ್ಯಾಮೆರಾ ತೆರೆಯಬೇಡ"
+    },
+    {
+      "language": "mr",
+      "intent": "NONE",
+      "text": "मला विनोद सांगा"
+    },
+    {
+      "language": "mr",
+      "intent": "NONE",
+      "text": "किती वाजले"
+    },
+    {
+      "language": "mr",
+      "intent": "NONE",
+      "text": "माझ्या मित्राला फोन करा"
+    },
+    {
+      "language": "mr",
+      "intent": "NONE",
+      "text": "मला भूक लागली आहे"
+    },
+    {
+      "language": "mr",
+      "intent": "NONE",
+      "text": "हवामान कसे आहे"
+    },
+    {
+      "language": "mr",
+      "intent": "NONE",
+      "text": "मदतीसाठी कोणाला फोन करा"
+    },
+    {
+      "language": "mr",
+      "intent": "NONE",
+      "text": "मला आपत्कालीन संपर्क हवा"
+    },
+    {
+      "language": "mr",
+      "intent": "NONE",
+      "text": "कॅमेरा उघडू नका"
+    },
+    {
+      "language": "te",
+      "intent": "NONE",
+      "text": "ఒక జోక్ చెప్పు"
+    },
+    {
+      "language": "te",
+      "intent": "NONE",
+      "text": "సమయం ఎంత"
+    },
+    {
+      "language": "te",
+      "intent": "NONE",
+      "text": "నా స్నేహితుడికి కాల్ చేయి"
+    },
+    {
+      "language": "te",
+      "intent": "NONE",
+      "text": "నాకు ఆకలిగా ఉంది"
+    },
+    {
+      "language": "te",
+      "intent": "NONE",
+      "text": "వాతావరణం ఎలా ఉంది"
+    },
+    {
+      "language": "te",
+      "intent": "NONE",
+      "text": "సహాయం కోసం ఎవరికైనా కాల్ చేయి"
+    },
+    {
+      "language": "te",
+      "intent": "NONE",
+      "text": "నాకు అత్యవసర సంప్రదింపు కావాలి"
+    },
+    {
+      "language": "te",
+      "intent": "NONE",
+      "text": "కెమెరా తెరవవద్దు"
+    }
+  ]
+}

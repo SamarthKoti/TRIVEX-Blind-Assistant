@@ -30,10 +30,16 @@ final class ReadingVoiceStream {
         if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexReadingVoice","Echo cancellation enabled: "+(echo!=null&&echo.getEnabled()));
     }
     void startListening(RecognitionListener listener) {
+        startListening(listener,()->{});
+    }
+    void startListening(RecognitionListener listener,Runnable ready) {
         running=true;
         thread=new Thread(()->{
             try {
-                recorder.startRecording();short[] buffer=new short[320];long lastPartial=0;
+                recorder.startRecording();
+                if(recorder.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException("Reading microphone did not start");
+                main.post(()->{if(running)ready.run();});
+                short[] buffer=new short[320];long lastPartial=0;
                 while(running) {
                     int count=recorder.read(buffer,0,buffer.length);
                     if(!running)break;

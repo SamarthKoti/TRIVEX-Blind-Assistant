@@ -2,9 +2,55 @@ package org.blindassist.core;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class ReadingStabilityTest {
+    @Test public void longPageMinorOcrVariationKeepsEntireObservedText(){
+        String a="This is the first complete line on the document.\nArtificial intelligence improves modern healthcare and helps people understand information in books.\nThis is the final complete line on the document.";
+        String b=a.replace("information","informatlon");
+        ReadingStability s=new ReadingStability();s.accept(a);assertEquals(b,s.accept(b));assertTrue(s.verified());assertTrue(s.partial());
+        s.clear();s.accept(a);s.accept(a.substring(50));assertFalse(s.verified());
+    }
+    @Test public void punctuationJitterPreservesOriginalWordsAndPunctuation(){
+        ReadingStability s=new ReadingStability();s.accept("Read this page.\nThen continue!");
+        String next="Read this page,\nThen continue.";
+        assertEquals(next,s.accept(next));assertTrue(s.verified());assertFalse(s.partial());
+    }
+    @Test public void missingWordsAreNotPunctuationJitter(){
+        ReadingStability s=new ReadingStability();s.accept("Take two tablets daily.");
+        s.accept("Take tablets daily.");assertFalse(s.verified());
+    }
+    @Test public void numericPunctuationIsMeaningful(){
+        ReadingStability s=new ReadingStability();s.accept("Dose 1.5 mg.");
+        s.accept("Dose 15 mg.");assertFalse(s.verified());
+    }
+    @Test public void allScriptsRecoverAfterBriefUnreadableFrame(){
+        for(String text:new String[]{"Read this page","यह एक पुस्तक है","ಇದು ಒಂದು ಪುಸ್ತಕ","हे एक पुस्तक आहे","ఇది ఒక పుస్తకం"}){
+            ReadingStability s=new ReadingStability();s.accept(text,100);s.accept("",200);
+            assertEquals(text,s.accept(text,300));assertTrue(s.verified());assertFalse(s.partial());
+        }
+    }
+    @Test public void briefBadFrameDoesNotEraseUsableCandidate(){
+        ReadingStability s=new ReadingStability();s.accept("Readable full line",100);
+        s.accept("",200);assertFalse(s.verified());
+        assertEquals("Readable full line",s.accept("Readable full line",300));assertTrue(s.verified());assertFalse(s.partial());
+    }
+    @Test public void staleAndRepeatedBadFramesCannotVerify(){
+        ReadingStability s=new ReadingStability();s.accept("Old page",100);
+        s.accept("Old page",13000);assertFalse(s.verified());
+        for(int i=0;i<4;i++)s.accept("",13100+i);
+        s.accept("Old page",14000);assertFalse(s.verified());
+    }
+    @Test public void oneUncertainLineDoesNotBlockWholePage() {
+        ReadingStability s=new ReadingStability();
+        s.accept("First complete readable line\nSecond complete readable line\nuncertain one\nLast complete readable line");
+        assertEquals("First complete readable line\nSecond complete readable line\nuncertain two\nLast complete readable line",s.accept("First complete readable line\nSecond complete readable line\nuncertain two\nLast complete readable line"));
+        assertTrue(s.verified());assertTrue(s.partial());
+    }
+    @Test public void unrelatedPagesDoNotMerge() {
+        ReadingStability s=new ReadingStability();s.accept("A heading\nFirst document line\nA footer");
+        assertEquals("",s.accept("A heading\nDifferent document line\nA footer"));assertFalse(s.verified());
+    }
     @Test public void slightMovementDoesNotMixFrames() {
         ReadingStability s=new ReadingStability();
-        assertEquals("First line\nLast line",s.accept("First line\nLast line"));
+        assertEquals("",s.accept("First line\nLast line"));
         assertEquals("First line\nLast line",s.accept("First line\nLast line"));
         assertEquals("First line\nLast line",s.accept("Last line"));
         assertEquals("First line\nLast line",s.accept("New page"));
@@ -17,6 +63,7 @@ public class ReadingStabilityTest {
     @Test public void whitespaceJitterAndReset() {
         ReadingStability s=new ReadingStability();s.accept("One  two");
         assertEquals("One two",s.accept("One two"));s.clear();
+        assertEquals("",s.accept("One two"));
         assertEquals("One two",s.accept("One two"));
     }
 }
