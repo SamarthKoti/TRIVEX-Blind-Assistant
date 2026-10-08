@@ -90,6 +90,12 @@ public final class ReadingModeChecks extends Instrumentation {
             try{
                 open();SystemClock.sleep(20000);
                 ui(()->report.append("Live chars=").append(((String)field(activity,"detectedText")).length()).append(" status=").append(((TextView)field(activity,"status")).getText()).append('\n'));
+                require(!((String)field(activity,"detectedText")).isEmpty(),"Live camera did not reach ready");
+                command("start reading");waitFor(()->require(speech.isReading()&&speech.readingPosition()>0,"Live text did not reach TTS range callback"));
+                command("stop reading");int liveOffset=speech.readingPosition();String liveDocument=speech.readingText();
+                require(!speech.isReading(),"Live stop failed");command("start reading");
+                require(speech.isReading()&&speech.readingPosition()>=liveOffset&&speech.readingText().equals(liveDocument),"Live resume lost source/position");
+                command("stop reading");report.append("Live TTS range, stop and resume verified; offset=").append(liveOffset).append('\n');
                 ui(()->activity.findViewById(R.id.readerCapture).performClick());SystemClock.sleep(12000);
                 ui(()->report.append("Snapshot chars=").append(((String)field(activity,"detectedText")).length()).append(" status=").append(((TextView)field(activity,"status")).getText()).append('\n'));
                 command("start reading");SystemClock.sleep(1500);report.append("Reading active=").append(speech.isReading()).append('\n');
