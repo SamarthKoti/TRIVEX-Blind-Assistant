@@ -14,7 +14,7 @@ public final class ReadingStability {
   if(!next.isEmpty())for(String previous:recent){
    boolean exact=!agreementKey(next).isEmpty()&&agreementKey(next).equals(agreementKey(previous));
    if(exact||sameContent(previous,next)){stable=next;verified=true;partial=!exact;break;}
-   String common=agreedLines(previous,next);if(!common.isEmpty()){stable=next;verified=true;partial=true;}
+   String common=agreedLines(previous,next);if(!common.isEmpty()||agreedWords(previous,next)){stable=next;verified=true;partial=true;break;}
   }
   recent.addLast(next);times.addLast(now);while(recent.size()>4){recent.removeFirst();times.removeFirst();}
  return stable;
@@ -38,12 +38,35 @@ public final class ReadingStability {
  private static String agreedLines(String previous,String next){
   String[] a=previous.split("\\n+"),b=next.split("\\n+");
   if(a.length<3||b.length<3||a.length>256||b.length>256)return "";
+  // Normalize once, not for every DP cell on every recent frame.
+  String[] ak=new String[a.length],bk=new String[b.length];
+  for(int i=0;i<a.length;i++)ak[i]=agreementKey(a[i]);
+  for(int j=0;j<b.length;j++)bk[j]=agreementKey(b[j]);
+  boolean[][] matches=new boolean[a.length][b.length];
   int[][] lengths=new int[a.length+1][b.length+1];
-  for(int i=a.length-1;i>=0;i--)for(int j=b.length-1;j>=0;j--)lengths[i][j]=!key(a[i]).isEmpty()&&key(a[i]).equals(key(b[j]))?1+lengths[i+1][j+1]:Math.max(lengths[i+1][j],lengths[i][j+1]);
+  for(int i=a.length-1;i>=0;i--)for(int j=b.length-1;j>=0;j--){
+   matches[i][j]=!ak[i].isEmpty()&&ak[i].equals(bk[j]);
+   lengths[i][j]=matches[i][j]?1+lengths[i+1][j+1]:Math.max(lengths[i+1][j],lengths[i][j+1]);
+  }
   if(lengths[0][0]<3||lengths[0][0]<Math.ceil(Math.max(a.length,b.length)*.7))return "";
   StringBuilder out=new StringBuilder();int i=0,j=0;
-  while(i<a.length&&j<b.length){if(!key(a[i]).isEmpty()&&key(a[i]).equals(key(b[j]))){if(out.length()>0)out.append('\n');out.append(b[j].trim());i++;j++;}else if(lengths[i+1][j]>=lengths[i][j+1])i++;else j++;}
+  while(i<a.length&&j<b.length){if(matches[i][j]){if(out.length()>0)out.append('\n');out.append(b[j].trim());i++;j++;}else if(lengths[i+1][j]>=lengths[i][j+1])i++;else j++;}
   return out.length()>=40?out.toString():"";
+ }
+ private static boolean agreedWords(String first,String second){
+  String a=agreementKey(first),b=agreementKey(second);
+  // Keep the existing length guard: cropped fragments cannot verify a page.
+  if(Math.min(a.length(),b.length())<100||Math.max(a.length(),b.length())>6000
+      ||Math.abs(a.length()-b.length())>Math.max(a.length(),b.length())/25)return false;
+  if(!a.replaceAll("[^\\p{N}.]+","").equals(b.replaceAll("[^\\p{N}.]+","")))return false;
+  String[] x=a.split("\\s+"),y=b.split("\\s+");
+  if(Math.min(x.length,y.length)<30||Math.max(x.length,y.length)>1000)return false;
+  // OCR changes line segmentation even on stationary pages. Apply the existing
+  // 70% ordered agreement rule to whole words, not brittle exact line strings.
+  // Never concatenate consensus fragments; the caller retains one whole frame.
+  int[] before=new int[y.length+1],row=new int[y.length+1];
+  for(String word:x){for(int j=1;j<=y.length;j++)row[j]=word.equals(y[j-1])?before[j-1]+1:Math.max(before[j],row[j-1]);int[] swap=before;before=row;row=swap;}
+  return before[y.length]>=Math.ceil(Math.max(x.length,y.length)*.7);
  }
  public boolean verified(){return verified;}
  public boolean partial(){return partial;}

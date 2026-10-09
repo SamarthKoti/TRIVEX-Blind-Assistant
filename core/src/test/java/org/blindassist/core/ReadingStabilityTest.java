@@ -2,6 +2,33 @@ package org.blindassist.core;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class ReadingStabilityTest {
+    private static final String PAGE="Artificial intelligence improves modern healthcare and patient care.\nThe printed document contains several complete sentences to read.\nA careful reader follows each sentence from beginning to its ending.\nThe final paragraph provides useful information about this subject.";
+    private static final String JITTER="Artificlal intelllgenee improves modern healthcare and patient care.\nThe printed docurnent contalns several complete sentences to read.\nA careful reacler foIlows each sentence from beginning to its ending.\nThe final paragraph provides useful informatlon about this subjeet.";
+    @Test public void distributedGlyphErrorsDoNotRejectEveryLongLine(){
+        ReadingStability s=new ReadingStability();s.accept(PAGE,0);
+        assertEquals(JITTER,s.accept(JITTER,2400));assertTrue(s.verified());assertTrue(s.partial());
+    }
+    @Test public void goodSequenceSurvivesBlurAndRecoversWithoutRestart(){
+        ReadingStability s=new ReadingStability();s.accept(PAGE,0);s.accept("",2000);
+        assertEquals(JITTER,s.accept(JITTER,4500));assertTrue(s.verified());
+    }
+    @Test public void missingHalfPageIsNotLongLineAgreement(){
+        ReadingStability s=new ReadingStability();s.accept(PAGE,0);
+        s.accept(JITTER.substring(JITTER.indexOf('\n',JITTER.indexOf('\n')+1)+1),2000);assertFalse(s.verified());
+    }
+    @Test public void widespreadWordDisagreementStillWaits(){
+        ReadingStability s=new ReadingStability();s.accept(PAGE,0);
+        s.accept("Artificlal intelligenee improyes modern healthcane and patlent care.\nThe printed docurnent contalns severai complete sentenees to read.\nA carefuI reader foIlows each sentenee from beginnlng to its ending.\nThe flnal paragrapb provldes usefuI informatlon about this subjeet.",2000);
+        assertFalse(s.verified());
+    }
+    @Test public void changedNumbersDoNotQualifyAsLineJitter() throws Exception {
+        java.lang.reflect.Method m=ReadingStability.class.getDeclaredMethod("agreedWords",String.class,String.class);m.setAccessible(true);
+        assertEquals(false,m.invoke(null,PAGE+" Dose 1.5 mg.",PAGE+" Dose 15 mg."));
+    }
+    @Test public void unrelatedLongPageDoesNotVerify(){
+        ReadingStability s=new ReadingStability();s.accept(PAGE,0);
+        s.accept("The mountain trail passes a river and a forest of trees.\nVisitors can enjoy a beautiful view across the green valley.\nBring drinking water and a warm jacket for the evening.\nTravel information is available at the entrance to the park.",2000);assertFalse(s.verified());
+    }
     @Test public void longPageMinorOcrVariationKeepsEntireObservedText(){
         String a="This is the first complete line on the document.\nArtificial intelligence improves modern healthcare and helps people understand information in books.\nThis is the final complete line on the document.";
         String b=a.replace("information","informatlon");
