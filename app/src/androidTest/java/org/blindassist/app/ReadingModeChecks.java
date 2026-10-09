@@ -28,7 +28,9 @@ public final class ReadingModeChecks extends Instrumentation {
     private boolean ocrFixtureChecks;
     private boolean coreUpgradeChecks;
     private boolean liveProbe;
-    @Override public void onCreate(Bundle args){super.onCreate(args);liveProbe=args!=null&&"true".equals(args.getString("liveProbe"));lifecycleChecks=args!=null&&"true".equals(args.getString("lifecycleChecks"));ocrFixtureChecks=args!=null&&"true".equals(args.getString("ocrFixtureChecks"));coreUpgradeChecks=args!=null&&"true".equals(args.getString("coreUpgradeChecks"));semanticChecks=args!=null&&"true".equals(args.getString("semanticChecks"));nativeChecks=args!=null&&"true".equals(args.getString("nativeChecks"));parserChecks=args!=null&&"true".equals(args.getString("parserChecks"));commandHealth=args!=null&&"true".equals(args.getString("commandHealth"));contactChecks=args!=null&&"true".equals(args.getString("contactChecks"));acousticChecks=args!=null&&"true".equals(args.getString("acousticChecks"));start();}
+    private boolean liveTiming;
+    private boolean commandLiveChecks;
+    @Override public void onCreate(Bundle args){super.onCreate(args);commandLiveChecks=args!=null&&"true".equals(args.getString("commandLiveChecks"));liveTiming=args!=null&&"true".equals(args.getString("liveTiming"));liveProbe=args!=null&&"true".equals(args.getString("liveProbe"));lifecycleChecks=args!=null&&"true".equals(args.getString("lifecycleChecks"));ocrFixtureChecks=args!=null&&"true".equals(args.getString("ocrFixtureChecks"));coreUpgradeChecks=args!=null&&"true".equals(args.getString("coreUpgradeChecks"));semanticChecks=args!=null&&"true".equals(args.getString("semanticChecks"));nativeChecks=args!=null&&"true".equals(args.getString("nativeChecks"));parserChecks=args!=null&&"true".equals(args.getString("parserChecks"));commandHealth=args!=null&&"true".equals(args.getString("commandHealth"));contactChecks=args!=null&&"true".equals(args.getString("contactChecks"));acousticChecks=args!=null&&"true".equals(args.getString("acousticChecks"));start();}
     private void require(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     private void test(String name,Check check){
         try{check.run();passed++;report.append("PASS ");}catch(Exception|AssertionError e){failed++;report.append("FAIL ").append(e).append(" ");}
@@ -85,10 +87,67 @@ public final class ReadingModeChecks extends Instrumentation {
         require(done.await(40,TimeUnit.SECONDS),"OCR timed out");b.recycle();ocr.close();
         require(error[0]==null&&result[0].replaceAll("\\s+"," ").equals(text.replaceAll("\\s+"," ")),"OCR start/order/end mismatch: error="+error[0]+" text="+result[0]);
     }
+    private void deliverLive(String value,Exception error)throws Exception{
+        ui(()->{Method m=TextReaderActivity.class.getDeclaredMethod("acceptLiveText",String.class,Exception.class);m.setAccessible(true);m.invoke(activity,value,error);});
+    }
+    private void runCommandLiveChecks(){
+        try{
+            open();waitFor(()->require(field(activity,"imageCapture")!=null,"Camera not ready"));
+            // Isolate completion/state tests from physical image content. Capture
+            // remains separately exercised by liveProbe and OCR fixture checks.
+            ui(()->set(activity,"busy",true));
+            test("No OCR or speech before Start",()->{require(!(Boolean)field(activity,"readWhenReady")&&!speech.isReading(),"Unrequested read");require((Long)field(activity,"busyRequest")==0,"Unrequested capture");});
+            test("One nonempty result reaches TTS without agreement",()->{command("start reading");require((Boolean)field(activity,"readWhenReady"),"No request");deliverLive(document,null);waitFor(()->require(speech.isReading()&&speech.readingPosition()>0,"No TTS range"));require(!((ReadingStability)field(activity,"stability")).verified(),"Test accidentally used consensus");});
+            test("Stop preserves position and Start resumes without capture",()->{pause();long request=(Long)field(activity,"busyRequest");resume();require(!(Boolean)field(activity,"readWhenReady")&&(Long)field(activity,"busyRequest")==request,"Resume recaptured");pause();});
+            test("Late result after Stop cannot replace document",()->{String before=speech.readingText();deliverLive("Unrequested replacement",null);require(before.equals(speech.readingText()),"Late overwrite");});
+            test("Empty OCR releases request and permits retry",()->{ui(()->{speech.stop();set(activity,"detectedText","");});command("start reading");deliverLive("",null);require(!(Boolean)field(activity,"readWhenReady")&&!speech.isReading(),"Empty result stuck/spoken");command("start reading");require((Boolean)field(activity,"readWhenReady"),"Retry unavailable");});
+            test("Unusable frame releases request; usable retry speaks",()->{deliverLive("",new OfflineTextReader.QualityException("Hold the phone steady."));require(!(Boolean)field(activity,"readWhenReady"),"Quality failure stuck");command("start reading");deliverLive(document,null);waitFor(()->require(speech.isReading(),"Usable retry blocked"));pause();});
+            test("Stop before OCR completion prevents auto-read",()->{ui(()->{speech.stop();set(activity,"detectedText","");});command("start reading");command("stop reading");deliverLive(document,null);require(!speech.isReading()&&((String)field(activity,"detectedText")).isEmpty(),"Stopped request spoke");});
+            test("Snapshot source rejects late live text",()->{ui(()->{Class<?> c=field(activity,"source").getClass();set(activity,"source",Enum.valueOf((Class)c,"SNAPSHOT"));set(activity,"detectedText",document);speech.restoreReading(document,0);set(activity,"readWhenReady",true);});deliverLive("Wrong live source",null);require(document.equals(field(activity,"detectedText")),"Snapshot overwritten");command("stop reading");});
+            test("Existing Reading command returns Snapshot to Live",()->{command("open reading mode");require(field(activity,"source").toString().equals("LIVE_VIDEO"),"Still snapshot");require(speech.readingText().isEmpty()&&((String)field(activity,"detectedText")).isEmpty(),"Snapshot source retained");command("start reading");require((Boolean)field(activity,"readWhenReady"),"Live not requested");deliverLive(document,null);waitFor(()->require(speech.isReading(),"Live did not restart"));pause();});
+            ui(()->set(activity,"busy",false));exit(true);
+        }catch(Exception|AssertionError e){failed++;report.append("FAIL setup/cleanup ").append(e).append('\n');}
+        Bundle result=new Bundle();result.putString("stream",report+"Passed="+passed+" Failed="+failed+"\n");finish(failed==0?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
+    }
+    private boolean getArgumentsForTiming(){
+        if(!liveTiming)return false;
+        try{
+            open();long began=SystemClock.elapsedRealtime();command("start reading");
+            String last="";
+            for(int attempt=0;attempt<25;attempt++){
+                SystemClock.sleep(1000);
+                java.util.List<String> frames=new java.util.ArrayList<>();
+                ui(()->frames.addAll((java.util.Collection<String>)field(field(activity,"stability"),"recent")));
+                if(frames.size()>1){String next=frames.get(frames.size()-1),previous=frames.get(frames.size()-2);
+                    if(!next.equals(last)){
+                        last=next;
+                        Method normalize=ReadingStability.class.getDeclaredMethod("agreementKey",String.class);normalize.setAccessible(true);
+                        String a=(String)normalize.invoke(null,previous),b=(String)normalize.invoke(null,next);
+                        Method near=ReadingStability.class.getDeclaredMethod("near",String.class,String.class,int.class);near.setAccessible(true);
+                        int low=0,high=Math.max(a.length(),b.length());
+                        while(low<high){int mid=(low+high)/2;if((Boolean)near.invoke(null,a,b,mid))high=mid;else low=mid+1;}
+                        String[] al=previous.split("\\n+"),bl=next.split("\\n+");int raw=0,normalized=0,similar=0;
+                        for(String line:bl){for(String old:al)if(ReadingStability.key(line).equals(ReadingStability.key(old))){raw++;break;}
+                            for(String old:al)if(normalize.invoke(null,line).equals(normalize.invoke(null,old))){normalized++;break;} for(String old:al){String x=(String)normalize.invoke(null,line),y=(String)normalize.invoke(null,old);if(x.length()>=20&&(Boolean)near.invoke(null,x,y,Math.max(1,Math.max(x.length(),y.length())/25))){similar++;break;}}}
+                        report.append("elapsedMs=").append(SystemClock.elapsedRealtime()-began).append(" chars=").append(next.length())
+                            .append(" editDistance=").append(low).append(" limit=").append(Math.max(a.length(),b.length())/25)
+                            .append(" lines=").append(al.length).append('/').append(bl.length).append(" exactLines=").append(raw)
+                            .append(" similarLines=").append(similar).append(" samePage=").append(ReadingPosition.samePage(previous,next)).append(" normalizedLines=").append(normalized).append('\n');
+                    }
+                }
+                if(speech.isReading()&&speech.readingPosition()>0){report.append("TTS range reached ms=").append(SystemClock.elapsedRealtime()-began).append('\n');break;}
+            }
+            require(speech.isReading()&&speech.readingPosition()>0,"No live TTS within probe");
+            pause();resume();pause();
+        }catch(Exception|AssertionError e){report.append("FAIL ").append(e).append('\n');}
+        Bundle result=new Bundle();result.putString("stream",report.toString());finish(Activity.RESULT_OK,result);return true;
+    }
     @Override public void onStart(){
+        if(commandLiveChecks){runCommandLiveChecks();return;}
+        if(getArgumentsForTiming()) { return; }
         if(liveProbe){
             try{
-                open();SystemClock.sleep(20000);
+                open();long liveBegan=SystemClock.elapsedRealtime();command("start reading");waitFor(()->require(speech.isReading()&&speech.readingPosition()>0,"Live one-shot did not speak"));report.append("Live command-to-TTS-range ms=").append(SystemClock.elapsedRealtime()-liveBegan).append('\n');
                 ui(()->report.append("Live chars=").append(((String)field(activity,"detectedText")).length()).append(" status=").append(((TextView)field(activity,"status")).getText()).append('\n'));
                 require(!((String)field(activity,"detectedText")).isEmpty(),"Live camera did not reach ready");
                 command("start reading");waitFor(()->require(speech.isReading()&&speech.readingPosition()>0,"Live text did not reach TTS range callback"));

@@ -48,7 +48,7 @@ public final class TextReaderActivity extends AppCompatActivity {
     private Bitmap frozenImage;
     private final Runnable autoScan=new Runnable() {
         @Override public void run() {
-            if(!active || destroyed || !autoReading || (source==Source.SNAPSHOT && !snapshotRequested))return;
+            if(!active || destroyed || !autoReading || !captureRequested())return;
             if(!busy)captureText();
             else main.postDelayed(this,250);
         }
@@ -57,6 +57,7 @@ public final class TextReaderActivity extends AppCompatActivity {
     private boolean active, destroyed, busy, recognizing;
     private boolean binding;
     private long generation,busyRequest;
+    private long liveReadStarted;
     private String lastGuidance="";private long guidanceAt;
     private void guide(String message){
         show(message);
@@ -127,7 +128,7 @@ public final class TextReaderActivity extends AppCompatActivity {
                 } else if(parsed.kind==AssistantCommand.Kind.SNAPSHOT) {
                     takeSnapshot();
                 } else if(parsed.kind==AssistantCommand.Kind.READING) {
-                    stopReading(); bindCamera();
+                    returnToLive();
                 } else if(parsed.kind!=AssistantCommand.Kind.NONE) {
                     leaveReader(command);
                 }
@@ -138,7 +139,12 @@ public final class TextReaderActivity extends AppCompatActivity {
             @Override public void onProblem(String message) {
                 if (message != null) show(message);
             }
-            @Override public void onSpoken(String value) { if(voice!=null)voice.setOutputText(value); }
+            @Override public void onSpoken(String value) {
+                if(BuildConfig.DEBUG&&liveReadStarted!=0&&source==Source.LIVE_VIDEO&&speech.isReading()){
+                    android.util.Log.d("TrivexReading","Live speech started elapsedMs="+(SystemClock.elapsedRealtime()-liveReadStarted));liveReadStarted=0;
+                }
+                if(voice!=null)voice.setOutputText(value);
+            }
             @Override public void onActivity(boolean speaking) { if(voice!=null){voice.setPaused(false);voice.setOutputSpeaking(speaking);} }
         });
         if(state!=null)speech.restoreReading(state.getString("readingDocument",""),state.getInt("readingOffset",0));
@@ -175,11 +181,13 @@ public final class TextReaderActivity extends AppCompatActivity {
     }
     private void stopReading() {
         readWhenReady=false;guidanceEnabled=false;
+        main.removeCallbacks(autoScan);
         speech.pauseDocument();
         show("Reading paused. Say start reading to resume.");
     }
     private void startReading() {
         if(speech.isReading())return;
+        if(BuildConfig.DEBUG&&source==Source.LIVE_VIDEO&&!snapshotRequested){liveReadStarted=SystemClock.elapsedRealtime();android.util.Log.d("TrivexReading","Live start requested ready="+!detectedText.isEmpty());}
         guidanceEnabled=true;
         if(snapshotRequested){readWhenReady=false;show("Recognizing text");return;}
         if(source==Source.SNAPSHOT&&!snapshotRequested&&detectedText.isEmpty()&&speech.readingText().isEmpty()){
@@ -188,10 +196,23 @@ public final class TextReaderActivity extends AppCompatActivity {
         if((detectedText.isEmpty() && speech.readingText().isEmpty()) || snapshotRequested) {
             readWhenReady=true;
             show("Waiting for readable text.");
+            main.removeCallbacks(autoScan);main.post(autoScan);
         } else {
             readWhenReady=false;
             speech.readResumableDocument(detectedText);
         }
+    }
+    private boolean captureRequested(){return snapshotRequested||(source==Source.LIVE_VIDEO&&readWhenReady);}
+    private void returnToLive(){
+        stopReading();
+        if(source==Source.SNAPSHOT||snapshotRequested){
+            generation++;recognizer.cancel();snapshotRequested=false;source=Source.LIVE_VIDEO;
+            speech.stop();detectedText="";text.setText("");stability.clear();
+            snapshotImage.setImageDrawable(null);snapshotImage.setVisibility(View.GONE);
+            if(frozenImage!=null){frozenImage.recycle();frozenImage=null;}
+            capture.setEnabled(!busy&&imageCapture!=null);
+        }
+        bindCamera();show("Hold text steady. Say start reading to read aloud.");
     }
     private void takeSnapshot() {
         if(imageCapture==null || snapshotRequested)return;
@@ -238,17 +259,18 @@ public final class TextReaderActivity extends AppCompatActivity {
     }
 
     private void captureText() {
-        if (!active || destroyed || !autoReading || busy || imageCapture == null) return;
+        if (!active || destroyed || !autoReading || busy || imageCapture == null || !captureRequested()) return;
         // Motion alone does not make a frame unreadable. Let image quality and OCR
         // agreement decide; otherwise normal hand movement can starve live OCR.
         busy = true; capture.setEnabled(!snapshotRequested);
         final boolean snapshot=snapshotRequested;
         final long scanStarted=SystemClock.elapsedRealtime();
         final long request = ++generation;busyRequest=request;
+        if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","Capture started snapshot="+snapshot+" request="+request);
         show("Scanning text. Hold still.");
         Runnable deadline = () -> {
             if (active && request == generation && busy) {
-                generation++; recognizer.cancel(); snapshotRequested=false;
+                generation++; recognizer.cancel(); snapshotRequested=false;readWhenReady=false;
                 guide("Reading took too long. Hold steady and try again.");
                 recognizer.whenIdle(()->complete(null,request));
             }
@@ -308,27 +330,7 @@ public final class TextReaderActivity extends AppCompatActivity {
                                         }
                                         complete(deadline,request);return;
                                     }
-                                    if (error==null) {
-                                        String verified=snapshot?recognized:stability.accept(recognized);
-                                        if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","OCR chars="+recognized.length()+" verified="+(snapshot||stability.verified())+" partial="+(!snapshot&&stability.partial())+" boundary="+recognizer.boundary()+" waiting="+readWhenReady);
-                                        if(!snapshot&&!stability.verified()){guide(recognized.isEmpty()?"Text is not clear. Adjust the phone and try again.":"Some lines are unclear. Take a snapshot.");complete(deadline,request);return;}
-                                        // Pin the exact verified source, including before the first spoken word.
-                                        // A paused source never follows live-camera changes.
-                                        boolean different=!ReadingPosition.samePage(detectedText,verified);
-                                        boolean finished=speech.readingPosition()>=speech.readingText().length();
-                                        if(!speech.isReading()&&(detectedText.isEmpty()||(different&&guidanceEnabled&&(finished||speech.readingPosition()==0)))){
-                                            detectedText=verified;speech.restoreReading(detectedText,0);
-                                        }
-                                        text.setText(detectedText.isEmpty() ? "Hold steady for readable text" : detectedText);
-                                        if(recognizer.boundary()!=ReadingContent.Boundary.COMPLETE_ENOUGH)guide(ReadingContent.guidance(recognizer.boundary()));
-                                        else if(!snapshot&&stability.partial())guide("Some lines are unclear. Take a snapshot.");
-                                        else if(!recognizer.alignment().isEmpty())guide(recognizer.alignment());
-                                        else if(!detectedText.isEmpty())guide("Document ready. Say start reading.");
-                                        else guide("Text is not clear. Adjust the phone and try again.");
-                                        if(readWhenReady && !detectedText.isEmpty()) {
-                                            readWhenReady=false; speech.readResumableDocument(detectedText);
-                                        }
-                                    } else { stability.accept("");guide(error instanceof OfflineTextReader.QualityException?error.getMessage():"Reading failed. Try clearer text."); }
+                                    acceptLiveText(recognized,error);
                                 }
                             }
                             complete(deadline,request);
@@ -338,15 +340,30 @@ public final class TextReaderActivity extends AppCompatActivity {
                 }
     }
 
+    private void acceptLiveText(String recognized,Exception error){
+        // Only the pending explicit Start owns this result. Stop, Snapshot and
+        // lifecycle cancellation cannot accidentally start or replace a document.
+        if(source!=Source.LIVE_VIDEO||snapshotRequested||!readWhenReady)return;
+        readWhenReady=false;
+        if(error!=null||recognized==null||recognized.trim().isEmpty()){
+            guide(error instanceof OfflineTextReader.QualityException?error.getMessage():"Text is not clear. Adjust the phone and try again.");return;
+        }
+        // OfflineTextReader already checked image usability and ordered OCR lines.
+        // One requested capture is not continuous multi-frame scene verification.
+        detectedText=recognized.trim();speech.restoreReading(detectedText,0);text.setText(detectedText);
+        show(recognizer.boundary()==ReadingContent.Boundary.COMPLETE_ENOUGH?"Document ready. Say start reading.":ReadingContent.guidance(recognizer.boundary()));
+        if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","Live text accepted chars="+detectedText.length()+" elapsedMs="+(liveReadStarted==0?0:SystemClock.elapsedRealtime()-liveReadStarted));
+        speech.readResumableDocument(detectedText);
+    }
     private void fail(long request, Runnable deadline) {
-        if (active && request == generation) { snapshotRequested=false; show("Could not capture or read text. Try again."); }
+        if (active && request == generation) { snapshotRequested=false;readWhenReady=false; guide("Could not capture or read text. Try again."); }
         complete(deadline,request);
     }
     private void complete(Runnable deadline,long request) {
         if(deadline!=null)main.removeCallbacks(deadline);if(request!=busyRequest)return; busy = false;
         if (destroyed) { if (recognizer != null) { recognizer.close(); recognizer = null; } }
         else capture.setEnabled(active && imageCapture != null && !snapshotRequested);
-        if(active && autoReading && (source==Source.LIVE_VIDEO || snapshotRequested)) { main.removeCallbacks(autoScan); main.postDelayed(autoScan,snapshotRequested?0:300); }
+        if(active && autoReading && captureRequested()) { main.removeCallbacks(autoScan);main.post(autoScan); }
     }
     private void show(String message) { if (!destroyed && status != null) status.setText(SpokenText.localize(preferences==null?"en":preferences.language(),message)); }
     @Override protected void onStop() {
