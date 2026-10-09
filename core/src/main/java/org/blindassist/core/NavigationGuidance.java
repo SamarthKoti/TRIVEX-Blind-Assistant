@@ -7,6 +7,15 @@ public final class NavigationGuidance {
   if(!cameraActive){reset();return "";}
   String message=UNCLEAR;
   if(scene!=null&&scene.fresh(now)&&scene.stable){
+   // A persistent central object can justify a warning without proving that
+   // any walking region is blocked or traversable. Keep those gates separate.
+   for(SceneState.ObjectState object:scene.objects){
+    SceneState.Risk risk=SceneRisk.evaluate(object.track,object.depth,object.centerOverlap,scene.stable,now);
+    if(object.track.direction==Direction.CENTER&&object.centerOverlap
+        &&(risk==SceneState.Risk.MEDIUM||risk==SceneState.Risk.HIGH||risk==SceneState.Risk.CRITICAL)){
+     message="Obstacle ahead. Stop and rescan.";break;
+    }
+   }
    SceneState.Region center=scene.regions.get(Direction.CENTER),left=scene.regions.get(Direction.LEFT),right=scene.regions.get(Direction.RIGHT);
    if(center!=null&&center.state==SceneState.Space.BLOCKED&&center.verified(now)){
     message="Obstacle ahead. Stop and rescan.";
