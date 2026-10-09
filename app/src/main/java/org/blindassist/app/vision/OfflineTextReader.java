@@ -78,7 +78,7 @@ public final class OfflineTextReader implements AutoCloseable {
                 // Mild contrast enhancement only; no speculative crop or perspective warp.
                 if(quality.contrast<35){enhanced=Bitmap.createBitmap(upright.getWidth(),upright.getHeight(),Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(enhanced);Paint paint=new Paint();paint.setColorFilter(new ColorMatrixColorFilter(new float[]{1.1f,0,0,0,-12,0,1.1f,0,0,-12,0,0,1.1f,0,-12,0,0,0,1,0}));canvas.drawBitmap(upright,0,0,paint);}
                 ocrStarted=SystemClock.elapsedRealtime();preprocessMs=ocrStarted-started-rotateMs;
-                Candidate chosen=readOrientation(enhanced==null?upright:enhanced,request);result=chosen.text;alignment=chosen.alignment;boundary=chosen.boundary;
+                Candidate chosen=readOrientation(enhanced==null?upright:enhanced,request,snapshot);result=chosen.text;alignment=chosen.alignment;boundary=chosen.boundary;
                 // Re-reading the identical pixels with identical settings is not independent
                 // verification. Only compare when enhancement actually changed the input.
                 if(snapshot&&enhanced!=null&&result!=null&&!result.trim().isEmpty()){
@@ -118,9 +118,11 @@ public final class OfflineTextReader implements AutoCloseable {
             return new Candidate(value,alignment,rotation,api.meanConfidence(),measuredLines==0?0:(double)horizontalLines/measuredLines,boundary);
         }finally{if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexReading","Orientation angle="+rotation+" rotateMs="+(rotatedAt-started)+" ocrMs="+(ocrAt-rotatedAt)+" orderMs="+(postAt-ocrAt)+" totalMs="+(SystemClock.elapsedRealtime()-started));if(rotated!=image)rotated.recycle();}
     }
-    private Candidate readOrientation(Bitmap image,long request){
+    private Candidate readOrientation(Bitmap image,long request,boolean snapshot){
         Candidate first=readAt(image,textRotation<0?0:textRotation),best=first;
-        if(textRotation<0||first.confidence<60||first.letters<30||first.horizontal<.7){
+        // Live frames already have CameraX orientation applied. Search alternatives
+        // only when that result is weak; preserve Snapshot's exhaustive first search.
+        if((snapshot&&textRotation<0)||first.confidence<60||first.letters<30||first.horizontal<.7){
             for(int angle:new int[]{0,90,180,270}){
                 if(request!=cancellation.get())throw new CancellationException();
                 if(angle==first.rotation)continue;
