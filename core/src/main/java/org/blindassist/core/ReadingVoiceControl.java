@@ -16,7 +16,7 @@ public final class ReadingVoiceControl {
     /** A pending Start partial must not lock out Stop while speaker echo delays endpointing. */
     public static boolean canInterruptPending(String command,String previous) {
         AssistantCommand.Kind kind=AssistantCommand.parse(command).kind;
-        return (kind==AssistantCommand.Kind.STOP_READING || kind==AssistantCommand.Kind.CANCEL
+        return (kind==AssistantCommand.Kind.STOP_READING || kind==AssistantCommand.Kind.CANCEL || kind==AssistantCommand.Kind.STOP_SPEAKING
             || kind==AssistantCommand.Kind.START_READING || kind==AssistantCommand.Kind.BACK_HOME
             || kind==AssistantCommand.Kind.SNAPSHOT)
             && kind!=AssistantCommand.parse(previous).kind;

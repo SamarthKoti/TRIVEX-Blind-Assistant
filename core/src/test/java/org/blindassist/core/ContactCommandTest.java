@@ -2,9 +2,9 @@ package org.blindassist.core;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class ContactCommandTest {
-    @Test public void closeReplacesOnlyCloseCamera() {
+    @Test public void closeAndCloseCameraBothPauseDetection() {
         assertEquals(AssistantCommand.Kind.PAUSE,AssistantCommand.parse("close").kind);
-        assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("close camera").kind);
+        assertEquals(AssistantCommand.Kind.PAUSE,AssistantCommand.parse("close camera").kind);
         for(String s:new String[]{"pause camera","stop detection"})assertEquals(AssistantCommand.Kind.PAUSE,AssistantCommand.parse(s).kind);
     }
     @Test public void spokenAndFormattedPhoneNumbersShareValidation() {

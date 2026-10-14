@@ -20,10 +20,10 @@ public class ObstacleGuidanceTest {
   SceneState scene=chair(.4f,.85f,3,1000,true);
   assertEquals(SceneState.Risk.MEDIUM,scene.objects.get(0).risk);
   assertEquals(SceneState.Space.UNCERTAIN,scene.regions.get(Direction.CENTER).state);
-  assertEquals("Obstacle ahead. Stop and rescan.",new NavigationGuidance().evaluate(scene,1000,true));
+  assertEquals("Chair near the center. Stop and rescan.",new NavigationGuidance().evaluate(scene,1000,true));
  }
  @Test public void sideObstaclesDoNotBecomeAheadOrWalkingDirections(){
-  for(float left:new float[]{0,.72f})assertEquals(NavigationGuidance.UNCLEAR,
+  for(float left:new float[]{0,.72f})assertEquals("Chair on the "+(left==0?"left":"right")+" of the camera view.",
       new NavigationGuidance().evaluate(chair(left,.95f,5,1000,true),1000,true));
  }
  @Test public void uncertainSingleFrameUnstableAndStaleRemainUnclear(){
@@ -32,11 +32,11 @@ public class ObstacleGuidanceTest {
   assertEquals(NavigationGuidance.UNCLEAR,new NavigationGuidance().evaluate(chair(.4f,.95f,5,1000,false),1000,true));
   assertEquals(NavigationGuidance.UNCLEAR,new NavigationGuidance().evaluate(chair(.4f,.95f,5,1000,true),1800,true));
  }
- @Test public void identicalWarningIsSuppressedAndCameraStopClearsIt(){
+ @Test public void assessmentDoesNotConsumeDeliveryAndInactiveCameraIsSilent(){
   NavigationGuidance guidance=new NavigationGuidance();
-  assertEquals("Obstacle ahead. Stop and rescan.",guidance.evaluate(chair(.4f,.85f,3,1000,true),1000,true));
-  assertEquals("",guidance.evaluate(chair(.4f,.85f,3,5000,true),5000,true));
-  assertEquals("Obstacle ahead. Stop and rescan.",guidance.evaluate(chair(.4f,.85f,3,16000,true),16000,true));
+  assertEquals("Chair near the center. Stop and rescan.",guidance.evaluate(chair(.4f,.85f,3,1000,true),1000,true));
+  assertEquals("Chair near the center. Stop and rescan.",guidance.evaluate(chair(.4f,.85f,3,5000,true),5000,true));
+  assertEquals("Chair near the center. Stop and rescan.",guidance.evaluate(chair(.4f,.85f,3,16000,true),16000,true));
   assertEquals("",guidance.evaluate(null,17000,false));
  }
 }

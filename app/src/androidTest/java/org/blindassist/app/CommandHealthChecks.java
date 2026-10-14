@@ -47,6 +47,13 @@ final class CommandHealthChecks {
             test("Camera opens and YOLO produces frames",()->{command("open camera");waitFor(()->ui(()->require((Boolean)field(home,"running")&&(Long)field(home,"lastResult")>0,"No camera inference frames; resumed="+field(home,"resumed")+", status="+field(home,"status")))) ;});
             test("Describe surroundings handler",()->command("describe surroundings"));
             test("Stop detection",()->{command("stop detection");require(!(Boolean)field(home,"running"),"Detection still active");});
+            for(String phrase:new String[]{"close","close camera","pause camera"})test("Camera handler: "+phrase,()->{
+                command("open camera");
+                waitFor(()->ui(()->require((Boolean)field(home,"running"),"Camera not running")));
+                command(phrase);
+                ui(()->require(!(Boolean)field(home,"running") && !(Boolean)field(home,"pendingStart")
+                    && field(home,"analysis")==null && field(home,"boundPreview")==null,"Camera remained bound"));
+            });
             test("How to use audio and listening during TTS",()->{
                 SpeechOutput speech=(SpeechOutput)field(home,"speech");waitFor(()->require((Boolean)field(speech,"ready"),"Offline voice unavailable"));
                 command("how to use");require(speech.isReading(),"Guide not speaking");
@@ -54,6 +61,15 @@ final class CommandHealthChecks {
                 waitFor(()->require(field(microphone,"readingService")!=null,"No echo-cancelled microphone; resumed="+field(home,"resumed")));
             });
             test("Stop speaking cancels audio",()->{command("stop speaking");require(!((SpeechOutput)field(home,"speech")).isReading(),"Speech queue still active");});
+            test("Stop speaking preserves pending SOS work",()->{
+                Handler handler=(Handler)field(field(home,"sos"),"main");
+                int marker=78419;
+                try {
+                    ui(()->handler.sendEmptyMessageDelayed(marker,60000));
+                    command("stop speaking");
+                    ui(()->require(handler.hasMessages(marker),"Speech cancellation cancelled SOS callbacks"));
+                } finally { ui(()->handler.removeMessages(marker)); }
+            });
             test("Leaving phone input during prompt resumes microphone",()->{
                 Object microphone=field(home,"voice");Object stream=field(microphone,"readingService");require(stream!=null,"No microphone");
                 Method mode=microphone.getClass().getDeclaredMethod("phoneGrammar",boolean.class,long.class);mode.setAccessible(true);

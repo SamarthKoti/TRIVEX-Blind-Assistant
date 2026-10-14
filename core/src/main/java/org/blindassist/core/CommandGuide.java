@@ -11,7 +11,7 @@ public final class CommandGuide {
     static {
         List<Entry> list=new ArrayList<>();
         add(list,"Start object detection.","open camera","start camera","open object detection mode");
-        add(list,"Stop object detection.","pause camera","close","stop detection");
+        add(list,"Stop object detection.","pause camera","close camera","stop camera","camera off","close","stop detection");
         add(list,"Open the reader.","open reading mode","start reading mode","reading mode");
         add(list,"Hear the detected text.","start reading");
         add(list,"Pause reading. Say start reading to resume.","stop reading");
@@ -29,7 +29,8 @@ public final class CommandGuide {
         add(list,"Call your trusted contact and send your location by SMS.","emergency");
         add(list,"Call your trusted contact.","s o s call","emergency call");
         add(list,"Speak and text your location to your trusted contact.","s o s location","emergency location");
-        add(list,"Stop speech and cancel pending SOS location. Sent messages and calls cannot be recalled.","cancel","cancel s o s","stop speaking");
+        add(list,"Cancel pending SOS actions and stop speech. Sent messages and calls cannot be recalled.","cancel","cancel s o s");
+        add(list,"Stop speech only; SOS work is not cancelled.","stop speaking");
         add(list,"Mute automatic detection alerts.","auto off","mute automatic alerts","mute alerts");
         add(list,"Enable automatic detection alerts.","auto on","enable automatic alerts");
         add(list,"Describe the current camera observations.","describe surroundings");
@@ -42,6 +43,7 @@ public final class CommandGuide {
             add(list,"Set voice speed to "+speed+" times.","fix to "+speed,"fix to "+speed+" times","fix to "+speed+" x");
         add(list,"Save your trusted contact. Say the country code and number digit by digit.","set emergency number [phone number]");
         add(list,"Hear this command guide.","how to use");
+        add(list,"Switch to Android speech recognition for an open-ended request. Speak after the listening tone.","ask assistant");
         add(list,"Hear what TRIVEX features do and when to use them.","trivex features");
         add(list,"Stop the spoken guide and keep it open.","i got it");
         add(list,"Increase voice speed one step.","speed up");

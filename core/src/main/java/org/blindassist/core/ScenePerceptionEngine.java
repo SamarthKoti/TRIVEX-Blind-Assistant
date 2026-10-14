@@ -3,6 +3,7 @@ import java.util.*;
 /** Fuses existing track IDs with bounded motion history. No depth from box size. */
 public final class ScenePerceptionEngine {
  private long lastFrame=-1;
+ private final GroundSpaceAnalysis ground=new GroundSpaceAnalysis();
  private final Map<Long,TrackedObject> previous=new HashMap<>();
  private final Map<Long,Integer> motionFrames=new HashMap<>();private final Map<Long,SceneState.Motion> motions=new HashMap<>();
  private final EnumMap<Direction,Integer> blockedFrames=new EnumMap<>(Direction.class);
@@ -22,7 +23,7 @@ public final class ScenePerceptionEngine {
   previous.keySet().retainAll(ids);motionFrames.keySet().retainAll(ids);motions.keySet().retainAll(ids);
   EnumMap<Direction,SceneState.Region> regions=new EnumMap<>(Direction.class);
   for(Direction d:Direction.values()){int n=stable&&blocked.contains(d)?blockedFrames.getOrDefault(d,0)+1:0;blockedFrames.put(d,n);regions.put(d,new SceneState.Region(n>=3?SceneState.Space.BLOCKED:SceneState.Space.UNCERTAIN,n>=3?blockedConfidence:0,n,capturedAt));}
-  return new SceneState(capturedAt,stable,objects,regions);
+  return new SceneState(capturedAt,stable,objects,regions,ground.update(tracks,stable,capturedAt,now));
  }
- public void reset(){lastFrame=-1;previous.clear();motionFrames.clear();motions.clear();blockedFrames.clear();}
+ public void reset(){ground.reset();lastFrame=-1;previous.clear();motionFrames.clear();motions.clear();blockedFrames.clear();}
 }

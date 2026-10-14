@@ -6,7 +6,7 @@ import android.os.*;
 import org.vosk.Recognizer;
 import org.vosk.android.RecognitionListener;
 
-/** Full-duplex microphone capture for Reading Mode interruptions only. */
+/** Full-duplex microphone capture for reading and realtime camera controls. */
 final class ReadingVoiceStream {
     private final Recognizer recognizer;
     private final AudioRecord recorder;
@@ -63,6 +63,7 @@ final class ReadingVoiceStream {
     private volatile boolean phoneInput;
     void setGrammar(String grammar,boolean phone){phoneInput=phone;nextGrammar.set(grammar);}
     void shutdown(){
+        if(org.blindassist.app.BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Microphone not_ready stream_shutdown");
         running=false;try{recorder.stop();}catch(IllegalStateException ignored){}
         if(thread!=null)try{thread.join();}catch(InterruptedException e){Thread.currentThread().interrupt();}
         if(echo!=null)echo.release();if(noise!=null)noise.release();recorder.release();

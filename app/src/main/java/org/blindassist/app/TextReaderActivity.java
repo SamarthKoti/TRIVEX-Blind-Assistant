@@ -111,7 +111,7 @@ public final class TextReaderActivity extends AppCompatActivity {
                 AssistantCommand parsed=AssistantCommand.parse(command);
                 if(BuildConfig.DEBUG)android.util.Log.d("TrivexReading","Reader command="+parsed.kind);
                 if(speech.isSpeaking() && parsed.kind!=AssistantCommand.Kind.STOP_READING
-                    && parsed.kind!=AssistantCommand.Kind.CANCEL
+                    && parsed.kind!=AssistantCommand.Kind.CANCEL && parsed.kind!=AssistantCommand.Kind.STOP_SPEAKING && parsed.kind!=AssistantCommand.Kind.GUIDE_STOP && parsed.kind!=AssistantCommand.Kind.PAUSE
                     && parsed.kind!=AssistantCommand.Kind.SPEED && parsed.kind!=AssistantCommand.Kind.SPEED_UP && parsed.kind!=AssistantCommand.Kind.SPEED_DOWN
                     && parsed.kind!=AssistantCommand.Kind.BACK_HOME && parsed.kind!=AssistantCommand.Kind.SNAPSHOT && parsed.kind!=AssistantCommand.Kind.START_READING)return;
                 if(parsed.kind==AssistantCommand.Kind.STOP_READING_MODE)return;
@@ -121,9 +121,9 @@ public final class TextReaderActivity extends AppCompatActivity {
                 }
                 if(parsed.kind==AssistantCommand.Kind.BACK_HOME) {
                     backToHome();
-                } else if(parsed.kind==AssistantCommand.Kind.STOP_READING || parsed.kind==AssistantCommand.Kind.CANCEL) {
+                } else if(parsed.kind==AssistantCommand.Kind.STOP_READING || parsed.kind==AssistantCommand.Kind.CANCEL || parsed.kind==AssistantCommand.Kind.STOP_SPEAKING || parsed.kind==AssistantCommand.Kind.GUIDE_STOP) {
                     stopReading();
-                } else if(parsed.kind==AssistantCommand.Kind.START_READING) {
+                } else if(parsed.kind==AssistantCommand.Kind.PAUSE) { backToHome(); } else if(parsed.kind==AssistantCommand.Kind.START_READING) {
                     startReading();
                 } else if(parsed.kind==AssistantCommand.Kind.SNAPSHOT) {
                     takeSnapshot();

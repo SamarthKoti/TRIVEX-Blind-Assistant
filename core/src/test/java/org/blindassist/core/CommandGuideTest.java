@@ -26,7 +26,7 @@ public class CommandGuideTest {
             assertTrue(CommandGuide.ENTRIES.stream().anyMatch(e -> e.command.equals(command)));
             assertTrue(CommandGuide.spoken().contains("Say "+command+"."));
         }
-        assertFalse(CommandGuide.ENTRIES.stream().anyMatch(e -> e.command.equals("close camera")));
+        assertTrue(CommandGuide.ENTRIES.stream().anyMatch(e -> e.command.equals("close camera")));
         assertTrue(CommandGuide.spoken().contains("wait for the prompt to finish"));
     }
     @Test public void featureDisplayAndAudioMatch() {
@@ -66,7 +66,11 @@ public class CommandGuideTest {
             if(i>0)assertEquals("i got it",CommandRegistry.nativeCanonical(phrases[i],languages[i]));
             assertTrue(CommandGuide.spoken(languages[i]).contains(phrases[i].toLowerCase(java.util.Locale.ROOT)));
         }
-        assertEquals(AssistantCommand.Kind.NONE,AssistantCommand.parse("stop").kind);
+        assertEquals(AssistantCommand.Kind.STOP_SPEAKING,AssistantCommand.parse("stop").kind);
+        assertEquals(AssistantCommand.Kind.STOP_SPEAKING,AssistantCommand.parse("got it").kind);
+        assertEquals(AssistantCommand.Kind.STOP_SPEAKING,AssistantCommand.parse("enough").kind);
+        assertEquals(AssistantCommand.Kind.STOP_SPEAKING,AssistantCommand.parse("stop speaking").kind);
+        assertEquals(AssistantCommand.Kind.CANCEL,AssistantCommand.parse("cancel sos").kind);
         assertEquals(AssistantCommand.Kind.STOP_READING,AssistantCommand.parse("stop reading").kind);
         assertEquals(AssistantCommand.Kind.PAUSE,AssistantCommand.parse("stop detection").kind);
     }
