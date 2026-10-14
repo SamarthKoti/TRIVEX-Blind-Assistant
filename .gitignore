@@ -13,3 +13,7 @@ app/src/main/assets/models/*.onnx
 app/src/main/assets/models/*.pt
 app/src/main/assets/models/model-manifest.json
 licenses/AGPL-3.0.txt
+# Generated IDE/compiler output and local phone diagnostic captures
+/core/bin/
+*.class
+/phase3_*.txt

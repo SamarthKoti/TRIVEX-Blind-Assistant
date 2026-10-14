@@ -23,11 +23,11 @@ YOLO is a model family, not a dataset. The included model is pretrained on **COC
 - Start/pause, automatic-alert mute, on-demand descriptions and fresh repeat.
 - Large controls, TalkBack-readable text, scalable XML layout and optional performance details.
 - Stale-result rejection, camera-stall detection and pause when the app goes into the background.
-- No account, API key, subscription, Internet permission, image upload or frame recording.
+- Offline core: YOLO object detection, Tesseract text recognition, and Vosk voice commands run on the device. Optional Gemini Camera sends selected camera images to Google when actively enabled and configured; no microphone audio is sent by that mode.
 
 ## Build
 
-Current build: **0.6.0**. The home follows your sketch with a blue glass camera area, Settings and SOS, lower-right Auto on/off, and See beyond sight. Only the launcher shows the logo.
+Current Android app version: **0.6.1** (`app/build.gradle`).. The home follows your sketch with a blue glass camera area, Settings and SOS, lower-right Auto on/off, and See beyond sight. Only the launcher shows the logo.
 
 1. Open Settings and enable voice activation once, granting microphone permission. Commands are English phrases; the language setting changes object speech and OCR, not the command recognizer or every UI/status string.
 2. Double tap the camera section, use Open camera, or say **open camera**. With TalkBack, focus Open camera and use its normal double-tap action.
@@ -35,7 +35,7 @@ Current build: **0.6.0**. The home follows your sketch with a blue glass camera 
 4. Settings selects one of five languages and rates 0.75x, 1x, 1.25x, 1.5x or 2x. Say **change the language to Hindi**, **fix to 1.5x**, **mute automatic alerts**, or **enable automatic alerts**. Install a matching offline Android TTS voice first.
 5. In SOS, save a trusted contact with 8–15 digits and optional + country code. The English phrase **set emergency number nine eight ...** also saves it. Say **sos call** to call, or **sos location** to obtain a fresh fix, speak coordinates and measured accuracy, and send one SMS. Set your default SMS SIM. Runtime permissions and mobile service are required; carrier charges may apply. **cancel sos** or Cancel pending location cancels the location request; it cannot recall an SMS already sent or a call already started.
 
-No API subscription, cloud key or Internet permission is included. GPS works subject to reception; an offline street address is not promised. Location is measured, not exact. SMS delivery is not guaranteed.
+The manifest includes INTERNET for the optional Gemini Camera. It requires a developer-supplied Gemini API key in ignored `local.properties` for debug builds; quotas or provider charges may apply. Never distribute a debug APK built with a real key. Native Android contact-name recognition may use the phone provider and is not guaranteed offline. GPS works subject to reception; an offline street address is not promised. Location is measured, not exact. SMS delivery is not guaranteed.
 
 Preview: run `tools/preview.ps1`, then open http://127.0.0.1:8080/. This is an interactive design preview; Android camera, recognition and SOS run in the APK. Browser selections do not sync to the phone.
 
@@ -52,6 +52,21 @@ From PowerShell:
 The script runs core tests, Android lint and the debug APK build, then copies a successful APK to `outputs/Trivex-debug.apk`. It stops on failure and does not present an unverified package as complete.
 
 Current environment notes and verification results are in `outputs/java-migration-status.md`.
+
+## Voice calling and Gemini camera
+
+- With Contacts and Phone permission, ask TRIVEX to call a saved contact by name. TRIVEX identifies the number ending, asks for confirmation, and places a call only after an explicit confirmation. You can cancel; unconfirmed requests expire after an 8-second listening window once speech finishes and the microphone is ready. Confirm with a consenting test contact before relying on it. Multi-number and ambiguous names require additional selection.
+- Voice Fix 5, native-name capture, OCR, navigation caution, SOS and object awareness have distinct controls. User-permitted native Android speech recognition may use the system provider rather than being completely offline.
+- Gemini Camera is a separate optional online development mode. The core YOLO detector remains on-device; scene descriptions from the service must not be treated as proof of a safe walking route. See `docs/gemini-camera.md`.
+
+## Reproducing a debug build
+
+1. Install JDK 17 and Android SDK platform 36/build tools. Create a local ignored `local.properties` that points to your SDK; do not commit it. An optional debug Gemini key may be configured there.
+2. Prepare or restore excluded local assets before building: `app/src/main/assets/models/yolo26n.onnx` (via `tools/export_model.py`), voice model (via `tools/prepare_voice_model.py`), and text models (via `tools/prepare_reading_models.py`) where absent. The large semantic ONNX model uses Git LFS, so install Git LFS before cloning/pulling.
+3. Debug signing uses a local `work/debug.keystore`; preserve your existing key when updating an installed APK. Fresh clones must provide a valid local keystore compatible with the Gradle configuration before assembling.
+4. Run `./gradlew.bat :core:test :app:lintDebug :app:assembleDebug --no-daemon --console=plain` in Windows PowerShell or `tools/build.ps1`. Review any lint warnings. A successful build does not replace phone testing.
+
+This repository intentionally does not contain the gitignored YOLO ONNX weights or local secrets. A new clone cannot assemble the identical APK without reconstituting those local assets and build prerequisites.
 
 ## Model
 

@@ -1,6 +1,6 @@
 # Third-party components
 
-The application uses Java and XML with local inference. No paid API, analytics, login or subscription integration is included.
+The application uses Java and XML with on-device inference. Optional Gemini Camera uses the Google Gemini API with provider-specific quotas and possible charges; core YOLO detection remains offline. There is no built-in account system or app telemetry.
 
 | Component | License / source |
 | --- | --- |
