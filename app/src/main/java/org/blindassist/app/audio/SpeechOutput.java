@@ -16,6 +16,7 @@ public final class SpeechOutput implements AutoCloseable {
     private final Listener listener;
     private final Map<String,String> pending = new ConcurrentHashMap<>();
     private TextToSpeech engine;
+    private final Map<String,Runnable> completions = new ConcurrentHashMap<>();
     private boolean ready, closed, initialized;
     private long sequence;
     private final ArrayDeque<String> readingParts=new ArrayDeque<>();
@@ -63,6 +64,8 @@ public final class SpeechOutput implements AutoCloseable {
                 if(id!=null && id.equals(readingId))readingPosition.advance(partStart+start);
             }
             @Override public void onDone(String id) {
+                Runnable completion=id==null?null:completions.remove(id);
+                if(completion!=null)main.post(()->{if(!closed)completion.run();});
                 if(id!=null && id.startsWith("reader-")) {
                     main.post(() -> {
                         if(!id.equals(readingId))return;
@@ -71,10 +74,18 @@ public final class SpeechOutput implements AutoCloseable {
                         else if(reading)main.postDelayed(nextReading,100);
                     });return;
                 }
+                if (id != null && id.startsWith("observation-") && org.blindassist.app.BuildConfig.DEBUG)
+                    android.util.Log.d("TrivexSpeech", "Completed: " + id);
                 if (id != null) pending.remove(id); notifyIdle();
             }
-            @Override public void onStop(String id, boolean interrupted) { if (id != null) pending.remove(id); notifyIdle(); }
+            @Override public void onStop(String id, boolean interrupted) {
+                if(id!=null)completions.remove(id);
+                if (id != null && id.startsWith("observation-") && org.blindassist.app.BuildConfig.DEBUG)
+                    android.util.Log.d("TrivexSpeech", "Stopped: " + id + ", interrupted=" + interrupted);
+                if (id != null) pending.remove(id); notifyIdle();
+            }
             @Override @Deprecated public void onError(String id) {
+                if(id!=null)completions.remove(id);
                 if(id!=null && id.startsWith("reader-")) {
                     main.post(() -> {
                         if(!id.equals(readingId))return;
@@ -90,14 +101,19 @@ public final class SpeechOutput implements AutoCloseable {
         listener.onProblem(null);
     }
     public boolean speak(String text, AlertPriority priority, boolean requested) {
+        return speak(text,priority,requested,null);
+    }
+    public boolean speak(String text, AlertPriority priority, boolean requested, Runnable completed) {
         text=org.blindassist.core.SpokenText.localize(preferences.language(),text);
         if (closed || !ready || text == null || text.isEmpty()) return false;
         if (!requested && priority == AlertPriority.INFO && isSpeaking()) return false;
         String id = "observation-" + ++sequence;
+        completions.clear();
+        if(completed!=null)completions.put(id,completed);
         pending.clear(); pending.put(id,text);
         listener.onActivity(true);
         if (engine.speak(text,TextToSpeech.QUEUE_FLUSH,null,id) == TextToSpeech.ERROR) {
-            pending.remove(id); notifyIdle(); listener.onProblem("Speech could not start. Open speech settings."); return false;
+            completions.remove(id); pending.remove(id); notifyIdle(); listener.onProblem("Speech could not start. Open speech settings."); return false;
         }
         return true;
     }
@@ -182,7 +198,7 @@ public final class SpeechOutput implements AutoCloseable {
             if(reading && !resumable) { main.removeCallbacks(nextReading);if(readingParts.isEmpty())reading=false;else main.postDelayed(nextReading,2500); }
         }
     }); }
-    public void stop() { reading=false;readingId=null;resumable=false;readingPosition.clear();readingParts.clear();main.removeCallbacks(nextReading);pending.clear(); if (engine != null) engine.stop(); listener.onActivity(false); }
+    public void stop() { completions.clear(); reading=false;readingId=null;resumable=false;readingPosition.clear();readingParts.clear();main.removeCallbacks(nextReading);pending.clear(); if (engine != null) engine.stop(); listener.onActivity(false); }
     @Override public void close() {
         closed = true; ready = false; stop();
         if (engine != null) { engine.shutdown(); engine = null; }

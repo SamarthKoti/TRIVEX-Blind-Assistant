@@ -3,11 +3,20 @@ import java.util.*;
 
 /** Exact grammar; English control phrases are independent of spoken output language. */
 public final class AssistantCommand {
-    public enum Kind { NONE, FEATURES, GUIDE, GUIDE_STOP, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, OPEN_LOCATION, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, SPEED_UP, SPEED_DOWN, CONTACT, EDIT_CONTACT, ADD_PHONE_NUMBER, CHANGE_PHONE_NUMBER, SAVE_CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF }
+    public enum Kind { NONE, FEATURES, GUIDE, GUIDE_STOP, CAMERA, PAUSE, READING, START_READING, SNAPSHOT, STOP_READING, STOP_READING_MODE, BACK_HOME, SETTINGS, SOS, OPEN_LOCATION, SHOW_LOCATION, SET_HOME_LOCATION, HOME_ADDRESS, EMERGENCY, CALL, LOCATION, CANCEL, MUTE, UNMUTE, LANGUAGE, SPEED, SPEED_UP, SPEED_DOWN, CONTACT, EDIT_CONTACT, ADD_PHONE_NUMBER, CHANGE_PHONE_NUMBER, SAVE_CONTACT, DETAILS, HIDE_DETAILS, DESCRIBE, VOICE_OFF, STOP_SPEAKING, ASK_ASSISTANT, CALL_CONTACT, ENABLE_CONTACT_CALLING, CONFIRM_CONTACT_CALL, CANCEL_CONTACT_CALL }
     public final Kind kind;
     public final String value;
     private AssistantCommand(Kind kind,String value) { this.kind=kind; this.value=value; }
     private static AssistantCommand of(Kind kind) { return new AssistantCommand(kind,""); }
+    /** Short contact replies are aliases only while the confirmation dialog owns them. */
+    public static AssistantCommand parse(String raw,boolean contactConfirmationPending) {
+        if(contactConfirmationPending && raw!=null) {
+            String reply=raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
+            if(reply.equals("confirm"))return of(Kind.CONFIRM_CONTACT_CALL);
+            if(reply.equals("cancel"))return of(Kind.CANCEL_CONTACT_CALL);
+        }
+        return parse(raw);
+    }
     public static AssistantCommand parse(String raw) {
         if(raw==null) return of(Kind.NONE);
         StringBuilder normalized=new StringBuilder();
@@ -21,11 +30,15 @@ public final class AssistantCommand {
             case "speed up": return of(Kind.SPEED_UP);
             case "slow down": return of(Kind.SPEED_DOWN);
             case "how to use": return of(Kind.GUIDE);
+            case "ask assistant": return of(Kind.ASK_ASSISTANT);
+            case "call contact": case "enable contact calling": return of(Kind.ENABLE_CONTACT_CALLING);
+            case "confirm call": case "yes": return of(Kind.CONFIRM_CONTACT_CALL);
+            case "cancel call": case "no": return of(Kind.CANCEL_CONTACT_CALL);
             // The English Vosk vocabulary omits the app name and returns only the final word.
             case "trivex features": case "trivex feature": case "features": case "feature": return of(Kind.FEATURES);
             case "i got it": return of(Kind.GUIDE_STOP);
             case "open object detection mode": case "open camera": case "start camera": return of(Kind.CAMERA);
-            case "pause camera": case "close": case "stop detection": return of(Kind.PAUSE);
+            case "pause camera": case "close": case "close camera": case "stop detection": case "stop camera": case "camera off": return of(Kind.PAUSE);
             case "save contact": return of(Kind.SAVE_CONTACT);
             case "add phone number": return of(Kind.ADD_PHONE_NUMBER);
             case "change phone number": return of(Kind.CHANGE_PHONE_NUMBER);
@@ -44,13 +57,18 @@ public final class AssistantCommand {
             case "emergency": return of(Kind.EMERGENCY);
             case "emergency call": case "ess oh ess call": case "sos call": case "s o s call": return of(Kind.CALL);
             case "emergency location": case "ess oh ess location": case "sos location": case "s o s location": return of(Kind.LOCATION);
-            case "cancel": case "cancel sos": case "cancel s o s": case "stop speaking": return of(Kind.CANCEL);
+            case "cancel": case "cancel sos": case "cancel s o s": return of(Kind.CANCEL); case "stop": case "got it": case "enough": case "stop speaking": return of(Kind.STOP_SPEAKING);
             case "auto off": case "mute automatic alerts": case "mute alerts": return of(Kind.MUTE);
             case "auto on": case "enable automatic alerts": case "unmute alerts": return of(Kind.UNMUTE);
             case "show performance details": return of(Kind.DETAILS);
             case "hide performance details": return of(Kind.HIDE_DETAILS);
             case "describe surroundings": return of(Kind.DESCRIBE);
             case "disable voice activation": return of(Kind.VOICE_OFF);
+        }
+        if(s.startsWith("call ")) {
+            String name=ContactCallPolicy.name(s.substring(5));
+            if(!name.isEmpty() && !name.endsWith(" now") && !name.endsWith(" please")
+                && s.equals("call "+name))return new AssistantCommand(Kind.CALL_CONTACT,name);
         }
         if(s.startsWith("change the language to ") || s.startsWith("change language to ")) {
             String name=s.substring(s.indexOf(" to ")+4);

@@ -6,6 +6,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
+import androidx.appcompat.app.AlertDialog;
+import org.blindassist.app.call.ContactPhonebook;
 import android.util.Size;
 import android.view.*;
 import android.view.accessibility.AccessibilityManager;
@@ -31,6 +33,62 @@ import java.util.concurrent.*;
 /** Java Activity connects the XML screen, camera, pure-Java awareness engine and offline speech. */
 public final class MainActivity extends AppCompatActivity {
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService contactWorker = Executors.newSingleThreadExecutor();
+    private AlertDialog contactCallDialog;
+    private ContactDirectory.Match pendingContactCall;
+    private final ContactConfirmation contactConfirmation=new ContactConfirmation();
+    private final Runnable contactExpiry=this::expireContactCall;
+    private Runnable contactArm;
+    private boolean contactPermissionInFlight;
+    // Permission callbacks are one-shot; never persist contact names or numbers.
+    private String contactNameAfterPermission;
+    private boolean contactCaptureAfterPermission;
+    private boolean contactCaptureRequested;
+    private boolean contactCaptureStarting;
+    private org.blindassist.app.call.ContactNameCapture contactNameCapture;
+    private boolean lastContactsGranted;
+    private String phonePermissionFeedback;
+    private boolean contactAcknowledging;
+    private long contactAcknowledgementGeneration;
+    private Runnable contactAcknowledgementRecovery;
+    private final ContactCallActions.Output contactCallOutput=new ContactCallActions.Output() {
+        public void clearPending(){clearContactCall();}
+        public void dial(String number){placeContactCall(number);}
+        public void requestPhonePermission(){
+            speech.speak("Phone permission is needed. No call was made. After granting it, request the call again.",AlertPriority.INFO,true);
+            phonePermissionLauncher.launch(Manifest.permission.CALL_PHONE);
+        }
+        public void speakCancellation(String text){speakContactCancellation(text);}
+    };
+    private final ActivityResultLauncher<String> contactPermissionLauncher =
+        registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            contactPermissionInFlight=false;
+            String requestedName=contactNameAfterPermission;
+            boolean capture=contactCaptureAfterPermission;
+            contactNameAfterPermission=null;
+            contactCaptureAfterPermission=false;
+            lastContactsGranted=granted;
+            if(this.voice!=null) {this.voice.setActive(false);reconcileVoice();}
+            if(granted) {
+                if(!this.resumed) {
+                    // Permission sheets may return before Activity.onResume.
+                    contactNameAfterPermission=requestedName;
+                    contactCaptureAfterPermission=capture;
+                } else if(requestedName!=null)startContactCall(requestedName);
+                else if(capture)startContactNameFlow();
+                else if(this.speech!=null)this.speech.speak("Contacts access enabled. Say call, then a name, or say call contact.",AlertPriority.INFO,true);
+            } else if(this.speech!=null) {
+                this.speech.speak("Contacts access denied. Enable Contacts permission in TRIVEX app settings.",AlertPriority.INFO,true);
+                showContactPermissionSettings();
+            }
+        });
+    private final ActivityResultLauncher<String> phonePermissionLauncher =
+        registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            if(this.destroyed || isFinishing())return;
+            // Permission is not confirmation. Never retain or dial a recipient from this callback.
+            phonePermissionFeedback=ContactCallActions.permissionFeedback(granted);
+            announcePhonePermissionFeedback();
+        });
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final AwarenessEngine awareness = new AwarenessEngine();
     private PreviewView preview;
@@ -58,6 +116,7 @@ public final class MainActivity extends AppCompatActivity {
     private GeminiCamera gemini;
     private long lastGeminiSpeech;
     private String lastGeminiText="";
+    private final SceneContextQueue geminiContext = new SceneContextQueue();
     private String geminiStatus="Gemini connecting";
     private ProcessCameraProvider cameraProvider;
     private ImageAnalysis analysis;
@@ -131,12 +190,10 @@ public final class MainActivity extends AppCompatActivity {
         gemini=new GeminiCamera(BuildConfig.GEMINI_API_KEY,(text,capturedAt,token) -> main.post(() -> {
             long now=SystemClock.elapsedRealtime();
             if(cameraContextActive() && !muted && token==gemini.session()
-                && now-lastLocalGuidance>8000
-                && CameraContextSpeech.eligible(text,capturedAt,now,lastGeminiText,lastGeminiSpeech)
-                && !speech.isSpeaking() && speech.speak(now-capturedAt>8000 ? earlierViewPrefix()+text : text,AlertPriority.INFO,false)) {
-                lastGeminiSpeech=now; lastGeminiText=text; narrator.accept(now);
-                GeminiCamera.diagnostic("Gemini response accepted by TTS");
-            } else GeminiCamera.diagnostic("Gemini speech suppressed: active="+cameraContextActive()+", muted="+muted+", busy="+(speech!=null && speech.isSpeaking())+", ageMs="+(now-capturedAt));
+                    && geminiContext.offer(text,capturedAt,now,lastGeminiText,lastGeminiSpeech)) {
+                GeminiCamera.diagnostic("Gemini context queued; ageMs="+(now-capturedAt));
+                trySpeakGeminiContext(now);
+            } else GeminiCamera.diagnostic("Gemini context rejected: inactive, stale, repeated or not observation-only");
         }));
         gemini.setStatusListener((message,token) -> main.post(() -> {
             if(cameraContextActive() && token==gemini.session()) { geminiStatus=message; render(); }
@@ -175,6 +232,7 @@ public final class MainActivity extends AppCompatActivity {
             gestures.onTouchEvent(event);return true;
         });
         preferences = getSharedPreferences("accessibility",MODE_PRIVATE);
+        lastContactsGranted=ContactPhonebook.permitted(this);
         muted = preferences.getBoolean("muted", false);
         voiceEnabled = preferences.getBoolean("voiceEnabled",false);
         options = new AppPreferences(this);
@@ -185,7 +243,10 @@ public final class MainActivity extends AppCompatActivity {
         findViewById(R.id.locationButton).setOnClickListener(v -> openLocation(false));
         voice = new OfflineVoiceActivator(this,new OfflineVoiceActivator.Listener() {
             @Override public void onState(String message) { if (!destroyed) voiceStatus.setText(message); }
-            @Override public void onCommand(String command) { if (resumed && voiceEnabled) handleCommand(command); }
+            @Override public void onCommand(String command) {
+                if(BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Activity delivery kind="+AssistantCommand.parse(command).kind+" accepted="+(resumed&&voiceEnabled));
+                if (resumed && voiceEnabled) handleCommand(command);
+            }
             @Override public void onFeedback(String message) { if(resumed && voiceEnabled){voiceStatus.setText(message);speech.speak(message,AlertPriority.INFO,true);} }
             @Override public void onProblem(String message) {
                 if (!destroyed) { voiceFailed = true; voiceError=message;voiceStatus.setText(message);render();if(speech!=null)speech.speak(message,AlertPriority.INFO,true); }
@@ -226,7 +287,7 @@ public final class MainActivity extends AppCompatActivity {
         muteButton.setOnClickListener(v -> {
             muted = !muted;
             preferences.edit().putBoolean("muted",muted).apply();
-            if (muted) speech.stop();
+            if (muted) { geminiContext.clear(); speech.stop(); }
             else narrator.reset();
             render();
         });
@@ -353,13 +414,262 @@ public final class MainActivity extends AppCompatActivity {
         String message=options.contact(number)?"Emergency contact saved.":"Enter a valid phone number.";
         sosStatus.setText(message);speech.speak(message,AlertPriority.INFO,true);
     }
+    private void ensureContactPermission() {
+        if (contactPermissionInFlight || startupPermissionsInFlight || destroyed || ContactPhonebook.permitted(this))return;
+        // Request once at startup; later requests happen only after an explicit contact-call command.
+        if (!preferences.getBoolean("contactCallingPermissionAsked",false))requestContactPermission(null,false);
+    }
+    private void requestContactPermission(String requestedName,boolean capture) {
+        if(contactPermissionInFlight || destroyed)return;
+        contactNameAfterPermission=requestedName;
+        contactCaptureAfterPermission=capture;
+        if(ContactPhonebook.permitted(this)) {
+            if(requestedName!=null)startContactCall(requestedName);
+            else if(capture)startContactNameFlow();
+            return;
+        }
+        boolean asked=preferences.getBoolean("contactCallingPermissionAsked",false);
+        if(asked && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)) {
+            speech.speak("Contacts permission is disabled. Open TRIVEX app settings and allow Contacts.",AlertPriority.INFO,true);
+            showContactPermissionSettings();
+            return;
+        }
+        preferences.edit().putBoolean("contactCallingPermissionAsked",true).apply();
+        contactPermissionInFlight=true;
+        if(voice!=null)voice.setActive(false);
+        contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS);
+    }
+    private void showContactPermissionSettings() {
+        if(destroyed || isFinishing())return;
+        new AlertDialog.Builder(this)
+            .setTitle("Allow Contacts for voice calling")
+            .setMessage("TRIVEX needs Contacts access to find saved names. You can enable it in App info, Permissions, Contacts. No contact list is uploaded.")
+            .setPositiveButton("App settings",(dialog,which)->openAppSettings())
+            .setNegativeButton("Not now",(dialog,which)->reconcileVoice())
+            .show();
+    }
+    private void startContactNameFlow() {
+        if(!ContactPhonebook.permitted(this)){requestContactPermission(null,true);return;}
+        if(contactCaptureRequested || contactNameCapture!=null)return;
+        cancelContactCall(false);
+        stopCamera();
+        contactCaptureRequested=true;
+        contactCaptureStarting=false;
+        voice.setActive(false);
+        speech.speak("After this message, say the contact's full saved name.",AlertPriority.INFO,true);
+        // Some TTS implementations never emit an onActivity(false) callback.
+        main.postDelayed(()->{
+            if(contactCaptureRequested && !contactCaptureStarting && resumed
+                && (speech==null || !speech.isSpeaking()))beginContactNameListening();
+        },2500);
+    }
+    private void beginContactNameListening() {
+        if(!contactCaptureRequested || contactCaptureStarting || destroyed || !resumed)return;
+        contactCaptureStarting=true;
+        voice.whenStopped(()-> {
+            if(destroyed || !resumed || !contactCaptureRequested)return;
+            contactCaptureRequested=false;
+            contactNameCapture=new org.blindassist.app.call.ContactNameCapture(this,
+                new org.blindassist.app.call.ContactNameCapture.Listener() {
+                    @Override public void onNames(List<String> spoken) {
+                        contactNameCapture=null;
+                        contactCaptureStarting=false;
+                        reconcileVoice();
+                        stopCamera();
+                        final long search=++contactLookupGeneration;
+                        contactWorker.execute(()->{
+                            ContactDirectory.Match match=ContactPhonebook.findRecognized(getApplicationContext(),spoken);
+                            main.post(()->showContactCallMatch(match,search));
+                        });
+                    }
+                    @Override public void onFailure() {
+                        contactNameCapture=null;
+                        contactCaptureStarting=false;
+                        reconcileVoice();
+                        speech.speak("I couldn't hear the contact name. Say call followed by the full name, or say call contact to try again.",AlertPriority.INFO,true);
+                    }
+                });
+            contactNameCapture.start();
+        });
+    }
+    private long contactLookupGeneration;
+    private void startContactCall(String name) {
+        if(!ContactPhonebook.permitted(this)) {
+            requestContactPermission(name,false);
+            return;
+        }
+        stopCamera();
+        // Read the current contact book off the UI thread. Do not persist or log names.
+        final long search=++contactLookupGeneration;
+        contactWorker.execute(()->{
+            ContactDirectory.Match match=ContactPhonebook.find(getApplicationContext(),name);
+            main.post(()->showContactCallMatch(match,search));
+        });
+    }
+    private void showContactCallMatch(ContactDirectory.Match match,long search) {
+        if(search!=contactLookupGeneration || !resumed || destroyed)return;
+        if(match.needsNumberChoice()) {
+            if(contactCallDialog!=null){AlertDialog old=contactCallDialog;contactCallDialog=null;old.dismiss();}
+            String[] labels=new String[match.choices.size()];
+            for(int i=0;i<labels.length;i++)labels[i]=match.choices.get(i).description();
+            contactCallDialog=new AlertDialog.Builder(this)
+                .setTitle("Choose number for "+match.name)
+                .setItems(labels,(dialog,which)->showContactCallMatch(match.choose(which),search))
+                .setNegativeButton("Cancel",(dialog,which)->cancelContactCall(true))
+                .create();
+            contactCallDialog.setOnCancelListener(dialog->cancelContactCall(true));
+            contactCallDialog.setOnDismissListener(dialog->{
+                if(contactCallDialog==dialog)contactCallDialog=null;
+            });
+            contactCallDialog.show();
+            speech.speak("I found multiple numbers for "+match.name+". Choose one from the list using your screen reader, or give a negative answer. I will ask for confirmation before calling.",AlertPriority.INFO,true);
+            return;
+        }
+        if(!match.found()){speech.speak(match.message,AlertPriority.INFO,true);return;}
+        if(contactCallDialog!=null)contactCallDialog.dismiss();
+        pendingContactCall=match;
+        contactConfirmation.begin();
+        final long confirmationGeneration=search;
+        final long responseToken=contactConfirmation.token();
+        String message=ContactVoicePolicy.prompt(match.name,match.number);
+        if(voice!=null)voice.setContactConfirmationPending(true);
+        reconcileVoice();
+        contactDiagnostic("dialog_pending",AssistantCommand.Kind.NONE);
+        contactCallDialog=new AlertDialog.Builder(this)
+            .setTitle("Confirm contact call")
+            .setMessage(message)
+            .setPositiveButton("Call",(dialog,which)->confirmContactCall(responseToken))
+            .setNegativeButton("Cancel",(dialog,which)->cancelContactCall(true))
+            .create();
+        contactCallDialog.setOnCancelListener(dialog->cancelContactCall(true));
+        contactCallDialog.setOnDismissListener(dialog->{
+            if(contactCallDialog==dialog){contactCallDialog=null;pendingContactCall=null;clearContactTiming();}
+        });
+        contactCallDialog.show();
+        // Default dialog button dismissal would discard the recipient while TTS is playing.
+        contactCallDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->confirmContactCall(responseToken));
+        contactCallDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+        main.postDelayed(contactExpiry,60000); // Fail closed if TTS or microphone never becomes ready.
+        boolean started=speech.speak(message,AlertPriority.INFO,true,()->{
+            if(confirmationGeneration!=contactLookupGeneration || pendingContactCall!=match)return;
+            contactConfirmation.announcementDone();
+            contactDiagnostic("announcement_done",AssistantCommand.Kind.NONE);
+            contactArm=new Runnable(){public void run(){
+                if(confirmationGeneration!=contactLookupGeneration || pendingContactCall!=match || destroyed || !resumed)return;
+                if(voice!=null)voice.prepareContactListening();
+                if(contactConfirmation.arm(SystemClock.elapsedRealtime(),voice!=null && voice.isContactMicrophoneReady())) {
+                    voice.armContactReplies();
+                    contactDiagnostic("listening_window_armed_8000ms",AssistantCommand.Kind.NONE);
+                    main.removeCallbacks(contactExpiry);
+                    main.postDelayed(contactExpiry,ContactConfirmation.LISTEN_MS);
+                    if(contactCallDialog!=null)contactCallDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                } else main.postDelayed(this,50);
+            }};
+            main.post(contactArm);
+        });
+        if(!started)expireContactCall();
+    }
+    private void contactDiagnostic(String reason,AssistantCommand.Kind kind) {
+        if(BuildConfig.DEBUG)android.util.Log.d("TrivexContact","kind="+kind+" reason="+reason);
+    }
+    private void clearContactTiming() {
+        contactConfirmation.clear();
+        if(voice!=null)voice.setContactConfirmationPending(false);
+        main.removeCallbacks(contactExpiry);
+        if(contactArm!=null){main.removeCallbacks(contactArm);contactArm=null;}
+    }
+    private void expireContactCall() {
+        if(pendingContactCall==null)return;
+        contactDiagnostic("expired",AssistantCommand.Kind.NONE);
+        cancelContactCall(false);
+        speech.speak(ContactConfirmation.EXPIRED,AlertPriority.INFO,true);
+    }
+    private void confirmContactCall() {confirmContactCall(contactConfirmation.token());}
+    private void confirmContactCall(long responseToken) {
+        if(!contactConfirmation.current(responseToken)) {
+            contactDiagnostic("rejected_stale_request",AssistantCommand.Kind.CONFIRM_CONTACT_CALL);return;
+        }
+        if(pendingContactCall==null){contactDiagnostic("rejected_no_pending_recipient",AssistantCommand.Kind.CONFIRM_CONTACT_CALL);return;}
+        if(contactConfirmation.expired(SystemClock.elapsedRealtime())) {expireContactCall();return;}
+        if(!contactConfirmation.canConfirm(SystemClock.elapsedRealtime())) {
+            contactDiagnostic("rejected_window_not_armed",AssistantCommand.Kind.CONFIRM_CONTACT_CALL);return;
+        }
+        if(speech.isSpeaking() || voice==null || !voice.isContactMicrophoneReady()) {
+            contactDiagnostic("rejected_speech_tail_or_microphone",AssistantCommand.Kind.CONFIRM_CONTACT_CALL);return;
+        }
+        boolean accepted=ContactCallActions.confirm(pendingContactCall,contactConfirmation,responseToken,
+            SystemClock.elapsedRealtime(),voice.isContactMicrophoneReady(),
+            ContextCompat.checkSelfPermission(this,Manifest.permission.CALL_PHONE)==PackageManager.PERMISSION_GRANTED,
+            contactCallOutput);
+        contactDiagnostic(accepted?"confirmed_explicitly":"rejected_recipient_or_window",AssistantCommand.Kind.CONFIRM_CONTACT_CALL);
+    }
+    private void placeContactCall(String number) {
+        // Called only by the one-shot confirmed action, never by a permission callback.
+        Intent intent=new Intent(Intent.ACTION_CALL,Uri.fromParts("tel",number,null));
+        try {
+            stopCamera();
+            startActivity(intent);
+        } catch(ActivityNotFoundException | SecurityException error) {
+            speech.speak("Unable to start the phone call. Check Phone permission and calling apps.",AlertPriority.INFO,true);
+        }
+    }
+    private void announcePhonePermissionFeedback() {
+        if(!resumed || destroyed || speech==null || phonePermissionFeedback==null || contactAcknowledging)return;
+        String message=phonePermissionFeedback;phonePermissionFeedback=null;
+        speech.speak(message,AlertPriority.INFO,true);
+    }
+    private void cancelContactCall(boolean announce) {
+        boolean hadPending=pendingContactCall!=null || (contactCallDialog!=null && contactCallDialog.isShowing());
+        if(announce && hadPending && speech!=null) {
+            // Stop capture BEFORE cleanup so neither old finals nor acknowledgement echo can
+            // enter generic cancel/SOS and stop the mandatory spoken acknowledgement.
+            contactAcknowledging=true;
+            if(voice!=null)voice.setActive(false);
+            ContactCallActions.cancel(contactConfirmation,contactCallOutput);
+        } else clearContactCall();
+    }
+    private void clearContactCall() {
+        contactLookupGeneration++;
+        contactNameAfterPermission=null;contactCaptureAfterPermission=false;
+        pendingContactCall=null;clearContactTiming();
+        if(contactCallDialog!=null){AlertDialog current=contactCallDialog;contactCallDialog=null;current.dismiss();}
+    }
+    private void speakContactCancellation(String message) {
+        contactDiagnostic("cancelled_acknowledgement",AssistantCommand.Kind.CANCEL_CONTACT_CALL);
+        final long acknowledgement=++contactAcknowledgementGeneration;
+        if(contactAcknowledgementRecovery!=null)main.removeCallbacks(contactAcknowledgementRecovery);
+        boolean started=speech.speak(message,AlertPriority.INFO,true,()->
+            main.postDelayed(()->finishContactAcknowledgement(acknowledgement),800));
+        if(!started)contactDiagnostic("acknowledgement_tts_unavailable",AssistantCommand.Kind.CANCEL_CONTACT_CALL);
+        // Recover only after speech becomes idle if a provider omits completion or fails.
+        contactAcknowledgementRecovery=new Runnable(){public void run(){
+            if(destroyed || acknowledgement!=contactAcknowledgementGeneration || !contactAcknowledging)return;
+            if(speech!=null && speech.isSpeaking()){main.postDelayed(this,500);return;}
+            main.postDelayed(()->finishContactAcknowledgement(acknowledgement),800);
+        }};
+        main.postDelayed(contactAcknowledgementRecovery,started?15000:0);
+    }
+    private void finishContactAcknowledgement(long acknowledgement) {
+        if(destroyed || acknowledgement!=contactAcknowledgementGeneration || !contactAcknowledging)return;
+        contactAcknowledging=false;
+        if(contactAcknowledgementRecovery!=null){main.removeCallbacks(contactAcknowledgementRecovery);contactAcknowledgementRecovery=null;}
+        contactDiagnostic("acknowledgement_finished",AssistantCommand.Kind.NONE);
+        announcePhonePermissionFeedback();
+        if(resumed && !contactCaptureRequested && !contactCaptureStarting && contactNameCapture==null)reconcileVoice();
+    }
     private void handleCommand(String raw) {
-        AssistantCommand command=AssistantCommand.parse(raw);
+        AssistantCommand command=AssistantCommand.parse(raw,pendingContactCall!=null);
+        if(pendingContactCall!=null)contactDiagnostic("activity_delivery",command.kind);
+        boolean choosingContact=contactCallDialog!=null && contactCallDialog.isShowing();
+        if(choosingContact && command.kind==AssistantCommand.Kind.CALL_CONTACT)return;
+        if(choosingContact && command.kind!=AssistantCommand.Kind.CONFIRM_CONTACT_CALL
+                && command.kind!=AssistantCommand.Kind.CANCEL_CONTACT_CALL
+                && command.kind!=AssistantCommand.Kind.NONE)cancelContactCall(false);
         switch(command.kind) {
             case BACK_HOME: dismissPanels();stopCamera();speech.stop();break;
             case FEATURES: openGuide(null,true);speech.readDocument(org.blindassist.core.FeatureGuide.spoken(options.language()));break;
             case GUIDE: openGuide(options.language());speech.readDocument(CommandGuide.spoken(options.language()));break;
-            case GUIDE_STOP: if(guideDialog!=null && guideDialog.isShowing())speech.stop();break;
+            case GUIDE_STOP: geminiContext.clear();speech.stop();break; case STOP_SPEAKING: geminiContext.clear();speech.stop();break;
             case CAMERA: dismissPanels();requestCameraStart();break;
             case PAUSE: stopCamera();break;
             case READING: openReading();break;
@@ -371,11 +681,20 @@ public final class MainActivity extends AppCompatActivity {
             case SET_HOME_LOCATION: openLocation(true);break;
             case EMERGENCY: showPanel(sosDialog);requestEmergency();break;
             case CALL: showPanel(sosDialog);requestSos(false);break;
+            case ENABLE_CONTACT_CALLING:
+                if("enable contact calling".equalsIgnoreCase(raw)) {
+                    if(ContactPhonebook.permitted(this))speech.speak("Contacts available. Say call followed by a saved name, or say call contact.",AlertPriority.INFO,true);
+                    else requestContactPermission(null,false);
+                } else startContactNameFlow();
+                break;
+            case CALL_CONTACT: startContactCall(command.value);break;
+            case CONFIRM_CONTACT_CALL: confirmContactCall();break;
+            case CANCEL_CONTACT_CALL: cancelContactCall(true);break;
             case LOCATION: showPanel(sosDialog);requestSos(true);break;
             case CANCEL: stopService(new Intent(this,EmergencyLocationService.class));sos.cancel();speech.stop();break;
             case MUTE: if(!muted)muteButton.performClick();break;
             case UNMUTE: if(muted)muteButton.performClick();break;
-            case LANGUAGE: options.language(command.value); speech.applyPreferences(); narrator.reset(); voiceFailed=false;voiceError=null;guideDialog=null;languagePicker.setSelection(Arrays.asList(AppPreferences.CODES).indexOf(command.value));reconcileVoice();break;
+            case LANGUAGE: options.language(command.value); speech.applyPreferences(); narrator.reset(); geminiContext.clear(); voiceFailed=false;voiceError=null;guideDialog=null;languagePicker.setSelection(Arrays.asList(AppPreferences.CODES).indexOf(command.value));reconcileVoice();break;
             case SPEED: options.speed(Float.parseFloat(command.value)); speech.applyPreferences(); narrator.reset(); for(int i=0;i<AppPreferences.RATES.length;i++)if(AppPreferences.RATES[i]==options.speed())speedPicker.setSelection(i);break;
             case SPEED_UP: case SPEED_DOWN:
                 handleCommand("fix to "+AssistantCommand.relativeRate(options.speed(),command.kind==AssistantCommand.Kind.SPEED_UP));
@@ -419,15 +738,41 @@ public final class MainActivity extends AppCompatActivity {
             @Override public void onProblem(String problem) {
                 if (!destroyed) { speechError = problem; render(); }
             }
-            @Override public void onActivity(boolean speaking) { if(voice!=null)voice.setOutputSpeaking(speaking); }
+            @Override public void onActivity(boolean speaking) {
+                if(voice!=null)voice.setOutputSpeaking(speaking);
+                if(!speaking)main.post(() -> {
+                    if(contactCaptureRequested && !contactCaptureStarting) beginContactNameListening();
+                    else trySpeakGeminiContext(SystemClock.elapsedRealtime());
+                });
+            }
             @Override public void onSpoken(String text) {
                 if(voice!=null)voice.setOutputText(text);
                 if(running && !lastGeminiText.isEmpty() && text.endsWith(lastGeminiText))GeminiCamera.diagnostic("Gemini TTS playback started");
+                if (BuildConfig.DEBUG && running && cameraContextActive())
+                    android.util.Log.d("TrivexSpeech","Narration playback started");
                 if (!destroyed) { lastSpoken = text; render(); }
             }
         });
     }
 
+    /** Camera context is optional; local obstacle notices always take precedence. */
+    private void trySpeakGeminiContext(long now) {
+        if(speech==null || gemini==null)return;
+        // Never let deferred camera narration interrupt a contact confirmation
+        // announcement, its eight-second listening window, or cancellation TTS.
+        // Outside contact calling the normal Gemini narration pacing is unchanged.
+        if(pendingContactCall!=null || contactAcknowledging || contactCallDialog!=null)return;
+        if(!cameraContextActive() || muted) { geminiContext.clear();return; }
+        String context=geminiContext.ready(now,!speech.isSpeaking(),lastLocalGuidance,
+                lastGeminiText,lastGeminiSpeech);
+        if(context==null)return;
+        String utterance=geminiContext.ageMs(now)>5000 ? earlierViewPrefix()+context : context;
+        if(speech.speak(utterance,AlertPriority.INFO,false)) {
+            geminiContext.consumed();
+            lastGeminiSpeech=now;lastGeminiText=context;narrator.accept(now);
+            GeminiCamera.diagnostic("Gemini response accepted by TTS");
+        }
+    }
     private void loadModel() {
         if (loading || detector != null || destroyed) return;
         loading = true; modelError = null; status = "Loading offline detector"; render();
@@ -502,7 +847,7 @@ public final class MainActivity extends AppCompatActivity {
                 cameraProvider.bindToLifecycle(this,CameraSelector.DEFAULT_BACK_CAMERA,cameraPreview,pipeline);
                 analysis = pipeline; boundPreview=cameraPreview;
                 starting = false; running = true; startedAt = SystemClock.elapsedRealtime();
-                gemini.enable(cameraContextActive() && !muted,options.language(),objects);
+                gemini.enable(cameraContextActive() && !muted,options.language(),"");
                 lastResult = 0; fpsWindow = startedAt; frameCount = 0;
                 status = "Observing your surroundings"; lastSpoken = "Waiting for an observation";
                 preview.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -531,13 +876,19 @@ public final class MainActivity extends AppCompatActivity {
             && (guideDialog==null || !guideDialog.isShowing());
     }
     private void accept(List<Detection> detections, long timeMs, long admittedAt) {
-        gemini.enable(cameraContextActive() && !muted,options.language(),objects);
+        gemini.enable(cameraContextActive() && !muted,options.language(),null);
         long now = SystemClock.elapsedRealtime();
+        quietSpeech.observeMotion(motionMonitor.moving(),now);
         processingMs = now - admittedAt; inferenceMs = timeMs;
         if (processingMs < 0 || processingMs > 1000) {
+            gemini.enable(cameraContextActive() && !muted,options.language(),"");
             currentObjects.clear(); awareness.reset(); perception.reset(); sceneQuality=null; objects = "Waiting for a fresh observation";
             String warning=navigation.evaluate(null,now,cameraContextActive());
-            if(!muted&&!warning.isEmpty()&&speech.speak(warning,AlertPriority.CAUTION,false))lastLocalGuidance=now;
+            if(!muted && CameraWarningSpeechPolicy.deliver(warning,null,now,speech.isSpeaking(),
+                    lastLocalGuidance,lastGeminiSpeech,quietSpeech,
+                    (utterance,priority)->speech.speak(utterance,priority,false))) {
+                lastLocalGuidance=now;
+            }
             status = "Processing is too slow for current observations"; render(); return;
         }
         lastResult = now;
@@ -556,18 +907,50 @@ public final class MainActivity extends AppCompatActivity {
             text.append(LanguageText.object(options.language(),o.detection.label,o.direction));
         }
         objects = text.length() == 0 ? "No current observations" : text.toString();
+        // Only fresh, corroborated tracks are passed as tentative Gemini context.
+        gemini.enable(cameraContextActive() && !muted,options.language(),
+                YoloSceneHints.fromTracks(frame.objects,now));
         status = "Observing your surroundings";
         render();
         SceneState scene=perception.update(frame.objects,qualityAt==admittedAt&&!motionMonitor.moving()?sceneQuality:null,admittedAt,now);
         if(cameraContextActive()&&!muted){
             String guidance=navigation.evaluate(scene,now,true);
-            if(!guidance.isEmpty()&&speech.speak(guidance,AlertPriority.CAUTION,false))lastLocalGuidance=now;
-            else if(now-lastLocalGuidance>8000&&now-lastGeminiSpeech>10000&&frame.announcement!=null)
-                { for(TrackedObject object:frame.objects)if(object.id==frame.announcement.trackId){speech.speak(LanguageText.object(options.language(),object.detection.label,object.direction),AlertPriority.INFO,false);break;} }
+            TrackedObject motionObservation=MotionAwareObservationPolicy.select(
+                    frame,scene,now,motionMonitor.moving(),guidance);
+            boolean spokeMotionObject=false;
+            if(motionObservation!=null){
+                spokeMotionObject=CameraWarningSpeechPolicy.deliverObservation(motionObservation,now,
+                        speech.isSpeaking(),lastLocalGuidance,lastGeminiSpeech,quietSpeech,
+                        (utterance,priority)->speech.speak(utterance,priority,false));
+                if(spokeMotionObject)lastLocalGuidance=now;
+            }
+
+            if(!spokeMotionObject && CameraWarningSpeechPolicy.deliver(guidance,scene,now,speech.isSpeaking(),
+                    lastLocalGuidance,lastGeminiSpeech,quietSpeech,
+                    (utterance,priority)->speech.speak(utterance,priority,false))) {
+                lastLocalGuidance=now;
+            } else if(!spokeMotionObject && quietSpeech.deliverScanAdvice(scene,now,speech.isSpeaking(),
+                    geminiContext.ready(now,!speech.isSpeaking(),lastLocalGuidance,lastGeminiText,lastGeminiSpeech)!=null,
+                    lastLocalGuidance,lastGeminiSpeech,
+                    (utterance,priority)->speech.speak(utterance,priority,false))) {
+                lastLocalGuidance=now;
+            } else if(!spokeMotionObject && !CameraWarningSpeechPolicy.isSideObservation(guidance)
+                    && now-lastLocalGuidance>8000
+                    && now-lastGeminiSpeech>10000 && frame.announcement!=null) {
+                for(TrackedObject object:frame.objects)if(object.id==frame.announcement.trackId) {
+                    if(CameraWarningSpeechPolicy.deliverObservation(object,now,speech.isSpeaking(),
+                            lastLocalGuidance,lastGeminiSpeech,quietSpeech,
+                            (utterance,priority)->speech.speak(utterance,priority,false)))lastLocalGuidance=now;
+                    break;
+                }
+            }
         }
+        // Also retry after each admitted detection: no polling thread and no stale queue buildup.
+        trySpeakGeminiContext(SystemClock.elapsedRealtime());
     }
     private final ScenePerceptionEngine perception=new ScenePerceptionEngine();
     private final NavigationGuidance navigation=new NavigationGuidance();
+    private final CameraSpeechQuietPolicy quietSpeech=new CameraSpeechQuietPolicy();
     private FrameQuality sceneQuality;
     private org.blindassist.app.vision.MotionMonitor motionMonitor;
     private long qualityAt,lastLocalGuidance;
@@ -578,9 +961,10 @@ public final class MainActivity extends AppCompatActivity {
     private void stopCamera() {
         if(motionMonitor!=null)motionMonitor.close();
         if(gemini!=null)gemini.stop();
+        geminiContext.clear();
         lastGeminiSpeech=0; lastGeminiText="";
         generation++; starting = false; running = false; pendingStart = false;
-        perception.reset();navigation.reset();sceneQuality=null;qualityAt=0;lastLocalGuidance=0;
+        perception.reset();navigation.reset();quietSpeech.reset();sceneQuality=null;qualityAt=0;lastLocalGuidance=0;
         if (analysis != null) { analysis.clearAnalyzer(); if(cameraProvider!=null)cameraProvider.unbind(analysis); analysis = null; }
         if(cameraProvider!=null && boundPreview!=null)cameraProvider.unbind(boundPreview);
         boundPreview=null;
@@ -588,6 +972,7 @@ public final class MainActivity extends AppCompatActivity {
         if (speech != null) speech.stop();
         objects = "No current observations"; lastSpoken = "Detection paused"; status = "Detection paused";
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(BuildConfig.DEBUG)android.util.Log.d("TrivexVoice","Camera stop executed running="+running+" starting="+starting+" analysisBound="+(analysis!=null));
         render();
     }
 
@@ -637,10 +1022,27 @@ public final class MainActivity extends AppCompatActivity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        // The user may have granted Contacts via system settings while the app was paused.
+        boolean contactsNow=ContactPhonebook.permitted(this);
+        if(contactsNow!=lastContactsGranted && voice!=null)voice.setActive(false);
+        lastContactsGranted=contactsNow;
+        if(contactsNow && !contactPermissionInFlight && (contactNameAfterPermission!=null || contactCaptureAfterPermission)) {
+            String requested=contactNameAfterPermission;
+            boolean capture=contactCaptureAfterPermission;
+            contactNameAfterPermission=null;
+            contactCaptureAfterPermission=false;
+            main.post(()->{
+                if(!resumed || destroyed)return;
+                if(requested!=null)startContactCall(requested);
+                else if(capture)startContactNameFlow();
+            });
+        }
         if (speechError != null) createSpeech();
+        announcePhonePermissionFeedback();
         render();
         if(returnedCommand!=null) { String command=returnedCommand;returnedCommand=null;handleCommand(command); }
         requestStartupPermissions();
+        if (!startupPermissionsInFlight) ensureContactPermission();
         if (pendingStart) requestCameraStart();
         reconcileVoice();
 
@@ -651,7 +1053,7 @@ public final class MainActivity extends AppCompatActivity {
         List<String> missing=new ArrayList<>();
         for(String permission:new String[]{Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO,
                 Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION,
-                Manifest.permission.SEND_SMS,Manifest.permission.CALL_PHONE}) {
+                Manifest.permission.SEND_SMS,Manifest.permission.CALL_PHONE,Manifest.permission.READ_CONTACTS}) {
             if(ContextCompat.checkSelfPermission(this,permission)!=PackageManager.PERMISSION_GRANTED)missing.add(permission);
         }
         // Android 12+ expects COARSE alongside FINE when requesting precise access.
@@ -659,6 +1061,7 @@ public final class MainActivity extends AppCompatActivity {
             missing.add(Manifest.permission.ACCESS_COARSE_LOCATION);
         SharedPreferences.Editor editor=preferences.edit().putBoolean("startupPermissionsAsked",true).putBoolean("voiceSetupAsked",true);
         if(missing.contains(Manifest.permission.CAMERA))editor.putBoolean("cameraAsked",true);
+        if(missing.contains(Manifest.permission.READ_CONTACTS))editor.putBoolean("contactCallingPermissionAsked",true);
         editor.apply();
         if(missing.isEmpty()){finishStartupPermissions();return;}
         startupPermissionsInFlight=true;
@@ -671,6 +1074,7 @@ public final class MainActivity extends AppCompatActivity {
             preferences.edit().putBoolean("voiceEnabled",voiceEnabled).apply();
         }
         render();reconcileVoice();
+        ensureContactPermission();
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         out.putBoolean("startupPermissionsInFlight",startupPermissionsInFlight);
@@ -678,6 +1082,11 @@ public final class MainActivity extends AppCompatActivity {
     }
     @Override protected void onPause() {
         resumed = false; main.removeCallbacks(resumeVoice);
+        contactCaptureRequested=false;
+        contactCaptureStarting=false;
+        contactLookupGeneration++;
+        if(contactNameCapture!=null){contactNameCapture.close();contactNameCapture=null;}
+        cancelContactCall(false);
         if(gemini!=null)gemini.stop();
         if (voice != null) voice.setActive(false);
         super.onPause();
@@ -690,13 +1099,18 @@ public final class MainActivity extends AppCompatActivity {
     @Override protected void onDestroy() {
         if(gemini!=null)gemini.close();
         if(locationFeature!=null)locationFeature.close();
-        destroyed = true; dismissPanels(); if(sos!=null)sos.close(); main.removeCallbacks(watchdog);
+        destroyed = true;
+        contactAcknowledgementGeneration++;
+        if(contactAcknowledgementRecovery!=null)main.removeCallbacks(contactAcknowledgementRecovery);
+        dismissPanels(); if(sos!=null)sos.close(); main.removeCallbacks(watchdog);
         main.removeCallbacks(resumeVoice);
         if (voice != null) voice.close();
         if (speech != null) speech.close();
         YoloDetector loaded = detector; detector = null;
         executor.execute(() -> { if (loaded != null) closeDetector(loaded); });
         executor.shutdown();
+        contactWorker.shutdownNow();
+        if(contactNameCapture!=null){contactNameCapture.close();contactNameCapture=null;}
         super.onDestroy();
     }
 
@@ -714,7 +1128,7 @@ public final class MainActivity extends AppCompatActivity {
     private void reconcileVoice() {
         if (voice == null || destroyed) return;
         main.removeCallbacks(resumeVoice);
-        boolean enabled = resumed && voiceEnabled && !voiceFailed && !startupPermissionsInFlight;
+        boolean enabled = resumed && voiceEnabled && !voiceFailed && !startupPermissionsInFlight && !contactAcknowledging;
         voice.setOutputSpeaking(speech != null && speech.isSpeaking());
         if (enabled && ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             enabled = false; voiceStatus.setText("Microphone permission needed. Enable voice activation again.");
